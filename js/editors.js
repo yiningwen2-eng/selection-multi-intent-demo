@@ -1283,12 +1283,22 @@
       var vals = [];
       var total = 0, empty = 0, headerLike = false;
       var firstRowFilled = 0, firstRowTotal = 0;
+      var formulaCount = 0, numCount = 0, textCount = 0;
+      var rows = rg.r2 - rg.r1 + 1, cols = rg.c2 - rg.c1 + 1;
+      var isWholeRow = rg.c1 === 0 && rg.c2 === ET_COLS - 1;
+      var isWholeCol = rg.r1 === 1 && rg.r2 === ET_ROWS;
+      var markedHeader = rows === 1 && !!m.marks[rg.r1] && m.marks[rg.r1] === 'header';
       for (var r = rg.r1; r <= rg.r2; r++) {
         for (var c = rg.c1; c <= rg.c2; c++) {
           total++;
           var v = m.cells[etAddr(r, c)];
           if (!v) empty++;
-          else if (vals.length < 4) vals.push(v);
+          else {
+            if (vals.length < 4) vals.push(v);
+            if (typeof v === 'string' && v.charAt(0) === '=') formulaCount++;
+            else if (!isNaN(parseFloat(v)) && String(v).trim() !== '') numCount++;
+            else textCount++;
+          }
           if (r === rg.r1) {
             firstRowTotal++;
             if (v) firstRowFilled++;
@@ -1306,10 +1316,26 @@
         }
         if (belowTotal === 0 || belowEmpty / belowTotal >= 0.5) headerLike = true;
       }
+      var filled = Math.max(1, total - empty);
+      var emptyRatio = total ? empty / total : 1;
+      var shape = 'data_block';
+      if (isWholeCol && cols === 1) shape = 'whole_col';
+      else if (isWholeRow && rows === 1) shape = 'whole_row';
+      else if (isWholeRow) shape = 'multi_row';
+      else if (formulaCount >= 2 || (formulaCount >= 1 && filled <= 8 && formulaCount / filled >= 0.25)) shape = 'formula_block';
+      else if (emptyRatio >= 0.75) shape = 'empty_block';
+      else if (markedHeader || (rows === 1 && headerLike)) shape = 'header_only';
+      else if (headerLike) shape = 'header_with_body';
+      else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
+      else if (cols === 1 && rows >= 2) shape = 'text_col';
+      else if (rows === 1 && cols >= 2) shape = 'single_row';
       var corner = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
-        text: vals.join('、'), emptyRatio: total ? empty / total : 1, headerLike: headerLike,
+        text: vals.join('、'), emptyRatio: emptyRatio, headerLike: headerLike,
+        shape: shape, rows: rows, cols: cols,
+        formulaCount: formulaCount, numCount: numCount, textCount: textCount,
+        isWholeRow: isWholeRow, isWholeCol: isWholeCol,
         blockIdx: -1, start: 0, end: 0,
         rect: corner ? corner.getBoundingClientRect() : root.getBoundingClientRect() };
     }

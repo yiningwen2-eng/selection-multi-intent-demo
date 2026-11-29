@@ -347,12 +347,12 @@
 .lui-lite-item[data-type="format"] .lui-lite-type { color: #9a3412; background: #fff1e8; }
 .lui-lite-label { overflow: hidden; text-overflow: ellipsis; }
 .lui-lite-expand {
-  flex-shrink: 0; height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
-  background: #111827; color: #fff; font-size: 12px; cursor: pointer;
+  flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid #c9d7f5; border-radius: 999px;
+  background: #f3f7ff; color: #2b5bb8; font-size: 12px; cursor: pointer;
   display: inline-flex; align-items: center; gap: 4px;
 }
 .lui-lite-expand-ico { display: block; flex-shrink: 0; }
-.lui-lite-expand:hover { background: #374151; }
+.lui-lite-expand:hover { background: #e8f0fe; border-color: #a8c0ee; }
 .lui-lite-toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
   z-index: 10060; display: none; padding: 8px 14px; border-radius: 999px;

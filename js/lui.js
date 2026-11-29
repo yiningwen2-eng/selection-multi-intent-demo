@@ -192,48 +192,50 @@
     return 'cursor:' + (ctx.a1Start || '');
   }
 
-  /* 短指令常驻池：条上只显示 2～4 字标题；点后把 prompt 填进输入框 */
+  /* 短指令库：条上只显示短标题；点后把针对性 prompt 填进输入框。按选区 shape 取子集，禁止一刀切建表/填表/样式 */
   var SHORT_CMDS = {
-    tidy: {
-      title: '整理数据', contentType: 'instruction', action: 'fill_prompt',
-      prompt: '帮我整理选中的数据：对齐列、去重、补齐空缺，并标出异常行'
-    },
-    calc: {
-      title: '计算分析', contentType: 'instruction', action: 'fill_prompt',
-      prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常'
-    },
-    beautify: {
-      title: '美化表格', contentType: 'style', action: 'fill_prompt',
-      prompt: '美化选中表格：表头加粗、斑马纹、边框与对齐统一，不改动数据'
-    },
-    clone: {
-      title: '做同款', contentType: 'create_table', action: 'fill_prompt',
-      prompt: '按选中区域的表头与结构，在新工作表做一张同款台账表'
-    },
-    chart: {
-      title: '生成图表', contentType: 'instruction', action: 'fill_prompt',
-      prompt: '根据选中数据生成合适的图表，并说明为什么选这种图'
-    },
-    fill: {
-      title: '填表明细', contentType: 'fill', action: 'fill_prompt',
-      prompt: '按表头向下填写合理的示例明细行，保持科目与金额口径一致'
-    },
-    template: {
-      title: '套模板', contentType: 'template', action: 'fill_prompt',
-      prompt: '把选中区域套成费用台账模板（日期/科目/金额/部门/备注）'
-    }
+    tidy: { title: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据：对齐列、去重、补齐空缺，并标出异常行' },
+    calc: { title: '计算分析', contentType: 'instruction', prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常' },
+    beautify: { title: '美化表格', contentType: 'style', prompt: '美化选中表格：表头加粗、斑马纹、边框与对齐统一，不改动数据' },
+    clone: { title: '做同款', contentType: 'create_table', prompt: '按选中区域的表头与结构，在新工作表做一张同款台账表' },
+    chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成合适的图表，并说明为什么选这种图' },
+    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下填写合理的示例明细行，保持科目与金额口径一致' },
+    template: { title: '套模板', contentType: 'template', prompt: '把选中区域套成费用台账模板（日期/科目/金额/部门/备注）' },
+    rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '优化选中表头命名：更短、可排序、便于筛选；保持原列含义不变' },
+    freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，滚动时表头始终可见' },
+    header_style: { title: '强调表头', contentType: 'style', prompt: '给选中表头加粗、底色区分，并统一对齐，不改下方数据' },
+    split_col: { title: '拆分列', contentType: 'instruction', prompt: '把选中列按常见分隔符拆成多列，并自动生成新表头' },
+    dedupe: { title: '去重', contentType: 'instruction', prompt: '找出选中列中的重复值并高亮；询问是否删除重复行' },
+    fill_blank: { title: '填空值', contentType: 'fill', prompt: '为选中列的空白单元格给出合理填充建议（同上/均值/类别众数）' },
+    highlight: { title: '条件高亮', contentType: 'format', prompt: '为选中列设置条件格式：突出异常值与前 10%' },
+    col_sum: { title: '本列汇总', contentType: 'instruction', prompt: '在选中列下方补合计/均值/计数，并写清口径' },
+    insert_row: { title: '插同类行', contentType: 'instruction', prompt: '在选中行下方插入一行，结构与本行一致，关键字段留空待填' },
+    del_empty: { title: '删空行', contentType: 'instruction', prompt: '删除选中范围内的空白行，保留有数据的行' },
+    row_to_col: { title: '行转列', contentType: 'instruction', prompt: '把选中行转成一列字段列表，便于做表头或校验清单' },
+    explain_fx: { title: '解释公式', contentType: 'instruction', prompt: '用白话解释选中单元格里的公式在算什么，并指出依赖的单元格' },
+    check_fx: { title: '查公式错', contentType: 'instruction', prompt: '检查选中区域内的公式错误、循环引用与不一致引用，列出问题清单' },
+    fix_fx: { title: '统一公式', contentType: 'instruction', prompt: '把选中区域内同类公式对齐到同一口径，并向下填充到数据末行' },
+    fx_to_val: { title: '转成数值', contentType: 'instruction', prompt: '把选中公式的计算结果转为纯数值（可撤销），保留原显示' },
+    extract: { title: '提取信息', contentType: 'instruction', prompt: '从选中文本中提取关键字段（日期/金额/人名/部门），整理成表格列' },
+    classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列做分类标注，并新增一列类别标签' },
+    pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门对选中数据做汇总表，给出合计与占比' },
+    sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序' }
   };
 
   function shortCmd(id) {
     var s = SHORT_CMDS[id];
+    if (!s) return null;
     return {
       title: s.title,
       label: s.title,
       short: s.title,
       prompt: s.prompt,
       contentType: s.contentType,
-      action: s.action || 'fill_prompt'
+      action: 'fill_prompt'
     };
+  }
+  function shortCmds(ids) {
+    return ids.map(shortCmd).filter(Boolean).slice(0, 4);
   }
 
   /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
@@ -254,24 +256,45 @@
     }
   };
 
-  /* 选区多意图推荐池：轻量条用短标题；完整面板仍可混排更细项 */
+  /* 按选区 shape 出不同短指令：表头 / 整列 / 整行 / 公式块 / 空白 / 数据块… 禁止一刀切「建表+填表+样式」 */
+  function liteIdsForShape(shape, ctx) {
+    switch (shape) {
+      case 'header_only':
+        return ['rename_hdr', 'freeze', 'header_style', 'fill'];
+      case 'header_with_body':
+        return ['fill', 'header_style', 'calc', 'chart'];
+      case 'whole_col':
+      case 'numeric_col':
+        return ctx && ctx.numCount > 0
+          ? ['col_sum', 'highlight', 'dedupe', 'fill_blank']
+          : ['dedupe', 'split_col', 'classify', 'fill_blank'];
+      case 'text_col':
+        return ['dedupe', 'split_col', 'extract', 'classify'];
+      case 'whole_row':
+      case 'single_row':
+        return ['insert_row', 'del_empty', 'row_to_col', 'beautify'];
+      case 'multi_row':
+        return ['del_empty', 'tidy', 'sort_filter', 'beautify'];
+      case 'formula_block':
+        return ['explain_fx', 'check_fx', 'fix_fx', 'fx_to_val'];
+      case 'empty_block':
+        return ['template', 'fill', 'clone', 'tidy'];
+      case 'data_block':
+      default:
+        if (ctx && ctx.numCount >= ctx.textCount && ctx.numCount > 0) {
+          return ['calc', 'chart', 'pivot', 'highlight'];
+        }
+        return ['tidy', 'sort_filter', 'extract', 'beautify'];
+    }
+  }
+
   function recPoolForContext(ctx) {
     if (cur.tab.type !== 'et' || ctx.type !== 'cells') {
       var legacy = ((CHIPS[cur.tab.type] || {})[ctx.type] || (CHIPS[cur.tab.type] || {}).cursor) || [];
       return { lite: legacy.slice(0, 3), full: legacy };
     }
-    var emptyRatio = ctx.emptyRatio == null ? 0 : ctx.emptyRatio;
-    var headerLike = !!ctx.headerLike;
-    var lite;
-    if (emptyRatio >= 0.75) {
-      lite = [shortCmd('template'), shortCmd('clone'), shortCmd('beautify'), shortCmd('tidy')];
-    } else if (headerLike) {
-      lite = [shortCmd('fill'), shortCmd('clone'), shortCmd('beautify'), shortCmd('calc')];
-    } else {
-      lite = [shortCmd('tidy'), shortCmd('calc'), shortCmd('beautify'), shortCmd('chart'), shortCmd('clone')];
-    }
-    /* 轻量条最多 4 个短指令，避免扫不动 */
-    lite = lite.slice(0, 4);
+    var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
+    var lite = shortCmds(liteIdsForShape(shape, ctx));
     var full = lite.map(function (it) {
       return {
         label: it.title,
@@ -280,13 +303,16 @@
         action: 'fill_prompt',
         desc: it.prompt
       };
-    }).concat([
-      { label: '整理数据', prompt: SHORT_CMDS.tidy.prompt, contentType: 'instruction',
-        subs: ['批量修改', '删除清理', '录入匹配项'] },
-      { label: '计算分析', prompt: SHORT_CMDS.calc.prompt, contentType: 'instruction',
-        subs: ['汇总统计', '对比变化', '计算结果'] }
-    ]);
-    return { lite: lite, full: full };
+    });
+    /* 完整态多给 1～2 个同 shape 延伸项，仍不硬塞无关建表 */
+    if (shape === 'header_only') {
+      full.push({ label: '做同款', prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table', action: 'fill_prompt', desc: '结构复用到新表' });
+    } else if (shape === 'formula_block') {
+      full.push({ label: '本列汇总', prompt: SHORT_CMDS.col_sum.prompt, contentType: 'instruction', action: 'fill_prompt', desc: '在公式旁补汇总' });
+    } else if (shape === 'data_block' || shape === 'header_with_body') {
+      full.push({ label: '做同款', prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table', action: 'fill_prompt', desc: '结构复用' });
+    }
+    return { lite: lite, full: full, shape: shape };
   }
 
   function chipsForContext(ctx) {
