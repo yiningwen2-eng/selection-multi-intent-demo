@@ -13,35 +13,58 @@
 <!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261003">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261129-tip">
+  <link rel="stylesheet" href="css/lui.css?v=20261129-var">
   <style>
     .demo-guide{
-      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:340px;
-      background:rgba(17,24,39,.92);color:#fff;border-radius:10px;padding:10px 12px;
+      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:380px;
+      background:rgba(17,24,39,.94);color:#fff;border-radius:10px;padding:10px 12px;
       font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.2);
     }
     .demo-guide b{display:block;margin-bottom:4px;font-size:13px}
     .demo-guide .muted{color:#9ca3af}
+    .demo-guide label{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+    .demo-guide select{
+      flex:1;min-width:0;height:28px;border-radius:6px;border:1px solid #4b5563;
+      background:#111827;color:#fff;padding:0 8px;font-size:12px;
+    }
+    .demo-guide .var-desc{margin-top:4px;color:#d1d5db}
   </style>
   <script>
     (function () {
       var h = location.hash || '';
       var dwell = /(?:^|[&#])dwell=(\d+)/.exec(h);
       var hold = /(?:^|[&#])hold=(\d+)/.exec(h);
+      var variant = /(?:^|[&#])v=([A-Da-d])/.exec(h);
       if (dwell) window.DEMO_DWELL_MS = +dwell[1];
       if (hold) window.DEMO_LITE_HOLD_MS = +hold[1];
+      if (variant) window.DEMO_VARIANT = variant[1].toUpperCase();
+      else {
+        try {
+          var stored = localStorage.getItem('lui_demo_variant');
+          if (stored) window.DEMO_VARIANT = stored;
+        } catch (e) {}
+      }
+      if (!window.DEMO_VARIANT) window.DEMO_VARIANT = 'A';
     })();
   </script>
 </head>
 <body>
   <div class="demo-guide" id="demoGuide">
-    <b>选区多意图推荐 Demo</b>
-    默认打开「费用台账」。<br>
-    1) 框选出 icon → 约 2s <strong>延展成长条</strong>；淡入淡出收回<br>
-    2) 收回后 <strong>hover icon 再出长条</strong>（不再出 tip）<br>
-    3) 「输入」/ 点 icon → 完整输入叠在指令条正上方（左右对齐）；常用在发送钮左侧<br>
-    <span class="muted">#dwell=0 关延展 · #hold=8000 改展示毫秒</span>
+    <b>选区多意图推荐 · 方案对比</b>
+    <label>交互方案
+      <select id="demoVariant" aria-label="交互方案">
+        <option value="A">A 就绪即出短指令（推荐）</option>
+        <option value="B">B 短指令常驻不收回</option>
+        <option value="C">C 图标待命 · hover 才出</option>
+        <option value="D">D 旧：先 icon 再延展收回</option>
+      </select>
+    </label>
+    <div class="var-desc" id="demoVariantDesc"></div>
+    <div class="muted" style="margin-top:8px">
+      短指令：整理数据 / 计算分析 / 美化表格 / 做同款 / 生成图表…<br>
+      点击指令 → 输入框叠在正上方并填入具体内容
+    </div>
   </div>
   <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
   <div id="doc-tab-bar"></div>
@@ -67,8 +90,36 @@
   <script src="js/ribbon-ladder.js"></script>
   <script src="js/editors.js?v=20261125-multi"></script>
   <script src="js/editor-api.js"></script>
-  <script src="js/lui.js?v=20261129-tip"></script>
+  <script src="js/lui.js?v=20261129-var"></script>
   <script src="js/home.js"></script>
-  <script src="js/app.js?v=20261129-tip"></script>
+  <script src="js/app.js?v=20261129-var"></script>
+  <script>
+    (function () {
+      var DESCS = {
+        A: '选区稳定后约 0.3s 直接出短指令；约 5s 收拢为 icon；hover 再出。避免「先图标再变条再收回」来回跳。',
+        B: '选区稳定后直接出短指令，本选区期间不自动收回（遮挡更多，但状态最稳）。',
+        C: '只出 icon；hover 才展开短指令。最不打扰，发现成本最高。',
+        D: '对照旧方案：先出 icon，约 2s 延展成长条（长文案），再约 5s 收回。'
+      };
+      var sel = document.getElementById('demoVariant');
+      var desc = document.getElementById('demoVariantDesc');
+      function syncDesc() {
+        var v = (sel.value || 'A').toUpperCase();
+        desc.textContent = DESCS[v] || '';
+      }
+      sel.value = (window.DEMO_VARIANT || 'A').toUpperCase();
+      syncDesc();
+      sel.addEventListener('change', function () {
+        var v = sel.value.toUpperCase();
+        window.DEMO_VARIANT = v;
+        syncDesc();
+        try {
+          var base = location.href.split('#')[0];
+          history.replaceState(null, '', base + '#v=' + v);
+        } catch (e) {}
+        if (window.LUI && LUI.setDemoVariant) LUI.setDemoVariant(v);
+      });
+    })();
+  </script>
 </body>
 </html>

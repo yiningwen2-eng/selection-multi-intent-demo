@@ -192,94 +192,100 @@
     return 'cursor:' + (ctx.a1Start || '');
   }
 
-  /* 选区多意图推荐池：contentType=template|style|format|create_table|fill|instruction
-     轻量条优先非指令类型；完整面板可混排，指令只是其中一类 */
+  /* 短指令常驻池：条上只显示 2～4 字标题；点后把 prompt 填进输入框 */
+  var SHORT_CMDS = {
+    tidy: {
+      title: '整理数据', contentType: 'instruction', action: 'fill_prompt',
+      prompt: '帮我整理选中的数据：对齐列、去重、补齐空缺，并标出异常行'
+    },
+    calc: {
+      title: '计算分析', contentType: 'instruction', action: 'fill_prompt',
+      prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常'
+    },
+    beautify: {
+      title: '美化表格', contentType: 'style', action: 'fill_prompt',
+      prompt: '美化选中表格：表头加粗、斑马纹、边框与对齐统一，不改动数据'
+    },
+    clone: {
+      title: '做同款', contentType: 'create_table', action: 'fill_prompt',
+      prompt: '按选中区域的表头与结构，在新工作表做一张同款台账表'
+    },
+    chart: {
+      title: '生成图表', contentType: 'instruction', action: 'fill_prompt',
+      prompt: '根据选中数据生成合适的图表，并说明为什么选这种图'
+    },
+    fill: {
+      title: '填表明细', contentType: 'fill', action: 'fill_prompt',
+      prompt: '按表头向下填写合理的示例明细行，保持科目与金额口径一致'
+    },
+    template: {
+      title: '套模板', contentType: 'template', action: 'fill_prompt',
+      prompt: '把选中区域套成费用台账模板（日期/科目/金额/部门/备注）'
+    }
+  };
+
+  function shortCmd(id) {
+    var s = SHORT_CMDS[id];
+    return {
+      title: s.title,
+      label: s.title,
+      short: s.title,
+      prompt: s.prompt,
+      contentType: s.contentType,
+      action: s.action || 'fill_prompt'
+    };
+  }
+
+  /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
+  function demoVariant() {
+    var v = (window.DEMO_VARIANT || 'A').toUpperCase();
+    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D') v = 'A';
+    return v;
+  }
+  LUI.getDemoVariant = demoVariant;
+  LUI.setDemoVariant = function (v) {
+    window.DEMO_VARIANT = String(v || 'A').toUpperCase();
+    try { localStorage.setItem('lui_demo_variant', window.DEMO_VARIANT); } catch (e) {}
+    if (cur && cur.tab && cur.tab.type === 'et') {
+      clearDwellTimer(); clearLiteHold(); closeLiteRec(false, true); hasLiteOffered = false;
+      var ctx = Editors.getContext(cur.tab);
+      if (ctx && ctx.type === 'cells') LUI.onTblRangeSel(cur.tab);
+      else if (ctx && ctx.type === 'chart') LUI.onEtChartSel(cur.tab);
+    }
+  };
+
+  /* 选区多意图推荐池：轻量条用短标题；完整面板仍可混排更细项 */
   function recPoolForContext(ctx) {
     if (cur.tab.type !== 'et' || ctx.type !== 'cells') {
       var legacy = ((CHIPS[cur.tab.type] || {})[ctx.type] || (CHIPS[cur.tab.type] || {}).cursor) || [];
       return { lite: legacy.slice(0, 3), full: legacy };
     }
-    var rg = ctx.range || {};
-    var rows = (rg.r2 || 0) - (rg.r1 || 0) + 1;
-    var cols = (rg.c2 || 0) - (rg.c1 || 0) + 1;
     var emptyRatio = ctx.emptyRatio == null ? 0 : ctx.emptyRatio;
     var headerLike = !!ctx.headerLike;
-    var lite, full;
-
+    var lite;
     if (emptyRatio >= 0.75) {
-      lite = [
-        { label: '费用台账模板', short: '模板', contentType: 'template', action: 'apply_template', templateId: 'fee_ledger' },
-        { label: '空白建表明细', short: '建表', contentType: 'create_table', action: 'create_sheet' },
-        { label: '简洁报表样式', short: '样式', contentType: 'style', action: 'apply_style', styleId: 'report_clean' },
-      ];
-      full = [
-        { label: '费用台账模板', prompt: '', contentType: 'template', action: 'apply_template', templateId: 'fee_ledger',
-          desc: '套用日期/科目/金额/部门结构' },
-        { label: '在此搭建明细表', prompt: '', contentType: 'create_table', action: 'create_sheet',
-          desc: '写入新 Sheet，保留选区位置' },
-        { label: '简洁报表样式', prompt: '', contentType: 'style', action: 'apply_style', styleId: 'report_clean',
-          desc: '表头加粗 + 斑马纹 + 边框' },
-        { label: '用一句话说明需求', prompt: '', contentType: 'instruction', action: 'focus_input',
-          desc: '展开输入框自由描述' },
-      ];
+      lite = [shortCmd('template'), shortCmd('clone'), shortCmd('beautify'), shortCmd('tidy')];
     } else if (headerLike) {
-      lite = [
-        { label: '按表头填表明细', short: '填表', contentType: 'fill', action: 'fill_down' },
-        { label: '做同款台账表', short: '建表', contentType: 'create_table', action: 'create_sheet' },
-        { label: '表头强调样式', short: '样式', contentType: 'style', action: 'apply_style', styleId: 'header_bold' },
-      ];
-      full = [
-        { label: '按表头向下填表', prompt: '', contentType: 'fill', action: 'fill_down', desc: '生成示例明细行' },
-        { label: '做同款新工作表', prompt: '', contentType: 'create_table', action: 'create_sheet', desc: '复制表头结构到新表' },
-        { label: '表头强调样式', prompt: '', contentType: 'style', action: 'apply_style', styleId: 'header_bold', desc: '加粗表头、冻结首行' },
-        { label: '整理选中数据', prompt: '帮我整理选中的数据', contentType: 'instruction',
-          subs: ['批量修改', '删除清理', '录入匹配项'] },
-      ];
-    } else if (cols === 1 && rows >= 2) {
-      lite = [
-        { label: '条件格式·突出异常', short: '格式', contentType: 'format', action: 'apply_format', formatId: 'outlier' },
-        { label: '本列汇总卡片', short: '样式', contentType: 'style', action: 'apply_style', styleId: 'col_summary' },
-        { label: '派生核对表', short: '建表', contentType: 'create_table', action: 'create_sheet' },
-      ];
-      full = [
-        { label: '条件格式·突出异常', prompt: '', contentType: 'format', action: 'apply_format', formatId: 'outlier', desc: '高亮异常值' },
-        { label: '派生核对工作表', prompt: '', contentType: 'create_table', action: 'create_sheet', desc: '按本列生成核对表' },
-        { label: '标记重复项', prompt: '按条件标记数据，找出选中区域中的重复数据并突出显示', contentType: 'instruction' },
-        { label: '整理这一列', prompt: '帮我整理选中的数据', contentType: 'instruction',
-          subs: ['批量修改', '删除清理', '录入匹配项'] },
-      ];
-    } else if (rows === 1 && cols >= 2) {
-      lite = [
-        { label: '行高自适应样式', short: '样式', contentType: 'style', action: 'apply_style', styleId: 'row_fit' },
-        { label: '套用记录卡模板', short: '模板', contentType: 'template', action: 'apply_template', templateId: 'record_card' },
-        { label: '格式刷到下行', short: '格式', contentType: 'format', action: 'apply_format', formatId: 'copy_row' },
-      ];
-      full = [
-        { label: '行高自适应', prompt: '', contentType: 'style', action: 'apply_style', styleId: 'row_fit', desc: '不改数据，只调行高' },
-        { label: '记录卡模板', prompt: '', contentType: 'template', action: 'apply_template', templateId: 'record_card', desc: '单行记录展示结构' },
-        { label: '套用格式到目标行', prompt: '调整选中区域的格式，不改变数据，将选中行的格式套用到目标行', contentType: 'format' },
-        { label: '整理这一行', prompt: '帮我整理选中的数据', contentType: 'instruction',
-          subs: ['插入新行', '删除清理', '调整行顺序'] },
-      ];
+      lite = [shortCmd('fill'), shortCmd('clone'), shortCmd('beautify'), shortCmd('calc')];
     } else {
-      lite = [
-        { label: '商务明细样式', short: '样式', contentType: 'style', action: 'apply_style', styleId: 'biz_detail' },
-        { label: '按选区建汇总表', short: '建表', contentType: 'create_table', action: 'create_sheet' },
-        { label: '条件格式方案', short: '格式', contentType: 'format', action: 'apply_format', formatId: 'heatmap' },
-      ];
-      full = [
-        { label: '商务明细样式', prompt: '', contentType: 'style', action: 'apply_style', styleId: 'biz_detail',
-          desc: '统一字体、边框、对齐' },
-        { label: '按选区建汇总表', prompt: '', contentType: 'create_table', action: 'create_sheet',
-          desc: '新 Sheet 汇总科目/金额' },
-        { label: '条件格式·热力', prompt: '', contentType: 'format', action: 'apply_format', formatId: 'heatmap',
-          desc: '数值列色阶' },
-        { label: '整理数据', prompt: '帮我整理选中的数据', contentType: 'instruction',
-          subs: ['批量修改', '删除清理', '录入匹配项'] },
-        { label: '计算分析', prompt: '分析这部分数据', contentType: 'instruction',
-          subs: ['汇总统计', '对比变化', '计算结果'] },
-      ];
+      lite = [shortCmd('tidy'), shortCmd('calc'), shortCmd('beautify'), shortCmd('chart'), shortCmd('clone')];
     }
+    /* 轻量条最多 4 个短指令，避免扫不动 */
+    lite = lite.slice(0, 4);
+    var full = lite.map(function (it) {
+      return {
+        label: it.title,
+        prompt: it.prompt,
+        contentType: it.contentType,
+        action: 'fill_prompt',
+        desc: it.prompt
+      };
+    }).concat([
+      { label: '整理数据', prompt: SHORT_CMDS.tidy.prompt, contentType: 'instruction',
+        subs: ['批量修改', '删除清理', '录入匹配项'] },
+      { label: '计算分析', prompt: SHORT_CMDS.calc.prompt, contentType: 'instruction',
+        subs: ['汇总统计', '对比变化', '计算结果'] }
+    ]);
     return { lite: lite, full: full };
   }
 
@@ -457,9 +463,21 @@
     litePaused = false; liteRemainMs = 0; liteHoldStartedAt = 0;
   }
   function holdMs() {
-    var ms = window.DEMO_LITE_HOLD_MS;
-    if (ms == null) ms = 5000;
-    return Math.max(0, ms);
+    var v = demoVariant();
+    if (v === 'B') return 0; // 常驻：不自动收回
+    if (window.DEMO_LITE_HOLD_MS != null) return Math.max(0, window.DEMO_LITE_HOLD_MS);
+    return 5000;
+  }
+  function dwellMs() {
+    var v = demoVariant();
+    if (v === 'C') return -1; // 图标待命：不自动出条
+    if (v === 'D') {
+      if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
+      return 2000;
+    }
+    /* A/B：选区稳定后很快出短指令，不等「先看 icon 两秒」 */
+    if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
+    return 280;
   }
   function entryPanelW() {
     return Math.min(520, Math.max(280, window.innerWidth - 16));
@@ -512,16 +530,21 @@
   function scheduleDwellLite(tab) {
     clearDwellTimer();
     clearLiteHold();
-    if (hasLiteOffered) return; // 本选区已主动延展过：只保留 icon，等用户点
-    var ms = window.DEMO_DWELL_MS;
-    if (ms == null) ms = 2000;
-    if (ms <= 0) return;
+    if (hasLiteOffered && demoVariant() !== 'B') return; // 已收过一次：A/C/D 不再自动出；B 常驻另议
+    var ms = dwellMs();
+    if (ms < 0) return; // C：只留 icon
+    if (ms === 0) {
+      var ctx0 = Editors.getContext(tab);
+      if (ctx0 && ctx0.type === 'cells') showLiteRec(tab, ctx0);
+      return;
+    }
     var keyAtSchedule = tab.doc && tab.doc.selRange
       ? (tab.doc.selRange.r1 + ':' + tab.doc.selRange.c1 + ':' + tab.doc.selRange.r2 + ':' + tab.doc.selRange.c2)
       : '';
     dwellTimer = setTimeout(function () {
       dwellTimer = null;
-      if (!cur || cur.tab !== tab || barEl || playing || hasLiteOffered) return;
+      if (!cur || cur.tab !== tab || barEl || playing) return;
+      if (hasLiteOffered && demoVariant() !== 'B') return;
       var rg = tab.doc.selRange;
       if (!rg) return;
       var keyNow = rg.r1 + ':' + rg.c1 + ':' + rg.r2 + ':' + rg.c2;
@@ -613,14 +636,22 @@
     /* 与完整态共用宽度/左锚点：从 icon 左缘起铺满 520，点击后只叠输入框、芯片行不左右跳 */
     captureEntryPos();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
+    var useShort = demoVariant() !== 'D';
     liteRecEl = el(
-      '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区轻量推荐">' +
-        '<button type="button" class="lui-lite-logo" title="打开输入框写要求" aria-label="打开输入">' +
+      '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区快捷指令">' +
+        '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入">' +
           icon('lingxi_logo_m', 16) +
         '</button>' +
         '<div class="lui-lite-rec-items">' +
           pool.map(function (it, i) {
-            return '<button type="button" class="lui-lite-item" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(it.label) + '">' +
+            var title = it.title || it.label || '';
+            var tip = it.prompt || title;
+            if (useShort) {
+              return '<button type="button" class="lui-lite-item is-short" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(tip) + '">' +
+                '<span class="lui-lite-label">' + esc(title) + '</span>' +
+              '</button>';
+            }
+            return '<button type="button" class="lui-lite-item" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(title) + '">' +
               '<span class="lui-lite-type">' + esc(contentTypeTag(it.contentType) || it.short || '') + '</span>' +
               '<span class="lui-lite-label">' + esc(it.label) + '</span>' +
             '</button>';
@@ -657,34 +688,30 @@
         goFull(pool[+btn.getAttribute('data-i')]);
       });
     });
-    /* hover 唤回与主动延展都走展示计时；悬停暂停。正在读 tip 时先暂停收回 */
-    scheduleLiteCollapse(tab, ctx);
-    if (keepTip) pauseLiteCollapse();
+    /* B 常驻不收回；其余方案展示后计时收回。悬停/读 tip 时暂停 */
+    if (holdMs() > 0) {
+      scheduleLiteCollapse(tab, ctx);
+      if (keepTip) pauseLiteCollapse();
+    } else {
+      markRecReady();
+    }
   }
 
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     var action = item.action || '';
-    /* 非指令类型：轻量点选可直接「应用」示意；需要说清需求时再进完整输入 */
-    if (action === 'apply_template' || action === 'apply_style' || action === 'apply_format' ||
-        action === 'create_sheet' || action === 'fill_down') {
-      if (fromLite) {
-        openBar(ctx, '');
-        var input = barEl && barEl.querySelector('.lui-bar-input');
-        var sendBtn = barEl && barEl.querySelector('.lui-bar-send');
-        if (input) {
-          input.value = item.prompt || ('【' + (contentTypeTag(item.contentType) || '推荐') + '】' + item.label);
-          if (sendBtn) sendBtn.disabled = !input.value.trim();
-        }
-        toastLite('已选「' + item.label + '」· 可改要求后发送，或点发送预览');
-        return;
-      }
+    var text = item.prompt || item.label || item.title || '';
+    /* 短指令 / 填入输入框：点后展开完整态并把具体内容写入输入框 */
+    if (action === 'fill_prompt' || fromLite) {
+      openBar(ctx, text);
+      toastLite('已填入「' + (item.title || item.label) + '」· 可改后再发');
+      return;
     }
     if (action === 'focus_input' || item.contentType === 'instruction') {
       openBar(ctx, item.prompt || '');
       return;
     }
-    openBar(ctx, item.prompt || item.label || '');
+    openBar(ctx, text);
   }
 
   function toastLite(msg) {
@@ -874,8 +901,8 @@
     }, 220); };
     anchor.addEventListener('mouseenter', function () {
       if (hoverTimer || hoverTipEl || liteRecEl || barEl) return;
-      var ready = hasLiteOffered || anchor.getAttribute('data-rec-ready') === '1';
-      /* 推荐已出现过：hover 直接唤回推荐长条，不再出 tip */
+      var ready = hasLiteOffered || anchor.getAttribute('data-rec-ready') === '1' || demoVariant() === 'C';
+      /* 推荐已出现过 / C 图标待命：hover 直接唤回短指令条，不再出 tip */
       if (ready && cur && cur.tab && cur.tab.type === 'et') {
         hoverTimer = setTimeout(function () {
           hoverTimer = null;

@@ -325,7 +325,17 @@
   background: #f7f8fa; cursor: pointer; font: 12px/1 "PingFang SC","Microsoft YaHei",sans-serif;
   color: #1a1d23; white-space: nowrap; max-width: 160px;
 }
+.lui-lite-item.is-short {
+  max-width: none; padding: 0 12px; font-weight: 500; letter-spacing: .02em;
+}
+.lui-lite-item.is-short[data-type="instruction"] { color: #1e3a5f; background: #eef3fb; }
+.lui-lite-item.is-short[data-type="style"],
+.lui-lite-item.is-short[data-type="format"] { color: #9a3412; background: #fff1e8; }
+.lui-lite-item.is-short[data-type="create_table"],
+.lui-lite-item.is-short[data-type="fill"] { color: #6b3fa0; background: #f3eefe; }
+.lui-lite-item.is-short[data-type="template"] { color: #0f766e; background: #e6f7f4; }
 .lui-lite-item:hover { background: #edf4ff; }
+.lui-lite-item.is-short:hover { filter: brightness(.97); }
 .lui-lite-type {
   flex-shrink: 0; height: 18px; padding: 0 6px; border-radius: 9px;
   font-size: 10px; line-height: 18px; color: #1e5fc7; background: #edf4ff;
