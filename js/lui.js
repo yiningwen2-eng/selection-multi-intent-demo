@@ -835,8 +835,8 @@
 
   function entryHoverCopy() {
     return {
-      title: '选区助手',
-      desc: '选中后，按这块内容给出可做的事（推荐与编辑）'
+      title: '选中这块，AI 都能帮你做',
+      desc: '填表、改样式、建同款表，也可以自己写要求'
     };
   }
 
