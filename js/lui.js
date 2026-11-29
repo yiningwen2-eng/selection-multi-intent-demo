@@ -370,11 +370,11 @@
       closeMenu(); closeObjMenu(); closeTblBtn();
       if (barEl && cur && cur.tab.type === 'et') {
         var ctx = Editors.getContext(cur.tab);
-        if (ctx) { barCtx = ctx; if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect); else placeFixed(barEl, ctx.rect, false); }
+        if (ctx) { barCtx = ctx; placeEtBar(ctx); }
       }
     }, true);
     window.addEventListener('resize', function () {
-      if (barEl && barCtx) { if (barCtx.type === 'chart') placeChartBar(barEl, barCtx.rect); else placeFixed(barEl, barCtx.rect, false); }
+      if (barEl && barCtx) placeEtBar(barCtx);
     });
   }
 
@@ -468,11 +468,19 @@
     var r = null;
     if (liteRecEl) r = liteRecEl.getBoundingClientRect();
     else if (tblBtnEl && tblBtnEl.style.display !== 'none') r = tblBtnEl.getBoundingClientRect();
-    if (!r) return lastEntryPos;
+    if (!r || !(r.width || r.height)) return lastEntryPos;
     var w = entryPanelW();
-    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    /* 左缘跟轻量条/icon 对齐，不够贴右时只收宽度，不把面板拽到选区中间 */
+    var left = Math.max(8, r.left);
+    if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
     lastEntryPos = { left: left, top: r.top, width: w };
     return lastEntryPos;
+  }
+  function syncEntryPosFrom(elm) {
+    if (!elm) return;
+    var r = elm.getBoundingClientRect();
+    if (!r.width) return;
+    lastEntryPos = { left: r.left, top: r.top, width: r.width };
   }
   function placeEtEntryPanel(elm, pinChips) {
     var pos = lastEntryPos || captureEntryPos();
@@ -485,9 +493,21 @@
       var chipsRow = elm.querySelector('.lui-chips-row');
       if (chipsRow) top = pos.top - chipsRow.offsetTop;
     }
-    top = Math.max(8, Math.min(top, window.innerHeight - elm.offsetHeight - 8));
+    if (top < 8) top = 8;
     elm.style.top = top + 'px';
     return true;
+  }
+  function placeEtBar(ctx) {
+    if (!barEl || !ctx) return;
+    if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
+    else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, true)) return;
+    else placeFixed(barEl, ctx.rect, false);
+  }
+  function inputGlyph() {
+    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5" stroke="currentColor" fill="none"/>' +
+      '<path d="M6 8h4M8 6v4" stroke="currentColor" stroke-linecap="round"/>' +
+      '</svg>';
   }
   function scheduleDwellLite(tab) {
     clearDwellTimer();
@@ -606,7 +626,7 @@
             '</button>';
           }).join('') +
         '</div>' +
-        '<button type="button" class="lui-lite-expand" title="打开输入框，自己写要求">写要求</button>' +
+        '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
     if (!placeEtEntryPanel(liteRecEl, false)) {
@@ -614,6 +634,7 @@
       liteRecEl.style.left = Math.max(8, fallback.left || 0) + 'px';
       liteRecEl.style.top = Math.max(8, fallback.top || 0) + 'px';
     }
+    syncEntryPosFrom(liteRecEl);
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     liteRecEl.addEventListener('mouseenter', pauseLiteCollapse);
     liteRecEl.addEventListener('mouseleave', function () {
@@ -624,6 +645,7 @@
     });
     function goFull(pre) {
       markRecReady();
+      captureEntryPos();
       closeLiteRec(false, true);
       if (pre) adoptRecItem(ctx, pre, true);
       else openBar(ctx, '');
@@ -1048,8 +1070,8 @@
       '</div>');
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
+    else if (etCells) placeEtBar(ctx);
     else if (cur.tab.type === 'et' && ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
-    else if (etCells && placeEtEntryPanel(barEl, true)) { /* 与轻量条左右对齐，输入叠在芯片上方 */ }
     else placeFixed(barEl, ctx.rect, !!opts.above);
 
     var input = barEl.querySelector('.lui-bar-input');
