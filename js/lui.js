@@ -552,7 +552,9 @@
   function showLiteRec(tab, ctx, opts) {
     opts = opts || {};
     closeLiteRec(false, true);
-    closeHoverTip();
+    /* 用户正在读 hover tip：推荐出现时不关 tip，等指针离开入口区域再关 */
+    var keepTip = !!(hoverTipEl && hoverTipEl.isConnected && !opts.fromHover);
+    if (!keepTip) closeHoverTip();
     if (!ctx || ctx.type !== 'cells' || barEl) return;
     var pool = lastLitePool.length && opts.fromHover
       ? lastLitePool
@@ -584,7 +586,12 @@
     liteRecEl.style.top = top + 'px';
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     liteRecEl.addEventListener('mouseenter', pauseLiteCollapse);
-    liteRecEl.addEventListener('mouseleave', function () { resumeLiteCollapse(tab, ctx); });
+    liteRecEl.addEventListener('mouseleave', function () {
+      if (!hoverTipEl) resumeLiteCollapse(tab, ctx);
+      setTimeout(function () {
+        if (hoverTipEl && !entryClusterHovered(tblBtnEl && tblBtnEl.querySelector('.lui-et-entry'))) closeHoverTip();
+      }, 220);
+    });
     function goFull(pre) {
       markRecReady();
       closeLiteRec(false, true);
@@ -598,9 +605,9 @@
         goFull(pool[+btn.getAttribute('data-i')]);
       });
     });
-    /* hover 唤回：不自动再收，或用更长展示；主动延展仍走 5s */
-    if (!opts.fromHover) scheduleLiteCollapse(tab, ctx);
-    else scheduleLiteCollapse(tab, ctx); // 仍可收回，悬停暂停
+    /* hover 唤回与主动延展都走展示计时；悬停暂停。正在读 tip 时先暂停收回 */
+    scheduleLiteCollapse(tab, ctx);
+    if (keepTip) pauseLiteCollapse();
   }
 
   function adoptRecItem(ctx, item, fromLite) {
@@ -793,13 +800,25 @@
   function closeHoverTip() {
     if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
     if (hoverTipEl) { hoverTipEl.remove(); hoverTipEl = null; }
+    /* tip 关掉后，若长条还在且因 tip 暂停了收回，继续计时 */
+    if (liteRecEl && litePaused && cur && cur.tab) {
+      resumeLiteCollapse(cur.tab, Editors.getContext(cur.tab));
+    }
+  }
+
+  function entryClusterHovered(anchor) {
+    if (hoverTipEl && hoverTipEl.matches(':hover')) return true;
+    if (anchor && anchor.isConnected && anchor.matches(':hover')) return true;
+    if (tblBtnEl && tblBtnEl.style.display !== 'none' && tblBtnEl.matches(':hover')) return true;
+    if (liteRecEl && liteRecEl.matches(':hover')) return true;
+    return false;
   }
 
   function setupEtEntryHover(anchor) {
     if (!anchor) return;
     var scheduleClose = function () { setTimeout(function () {
-      if (hoverTipEl && !hoverTipEl.matches(':hover') && !anchor.matches(':hover')) closeHoverTip();
-    }, 200); };
+      if (hoverTipEl && !entryClusterHovered(anchor)) closeHoverTip();
+    }, 220); };
     anchor.addEventListener('mouseenter', function () {
       if (hoverTimer || hoverTipEl || liteRecEl || barEl) return;
       var ready = hasLiteOffered || anchor.getAttribute('data-rec-ready') === '1';
@@ -826,9 +845,10 @@
             '<div class="lui-entry-tip-sep"></div><span>可在 <button type="button" data-open-et-settings>WPS AI 设置</button> 中重新开启</span></div>' +
           '</div></div>');
         document.body.appendChild(hoverTipEl);
+        hoverTipEl.style.zIndex = '10070';
         var r = anchor.getBoundingClientRect();
         placeFixed(hoverTipEl, r, r.bottom > window.innerHeight / 2);
-        hoverTipEl.addEventListener('mouseenter', function () {});
+        hoverTipEl.addEventListener('mouseenter', function () { pauseLiteCollapse(); });
         hoverTipEl.addEventListener('mouseleave', scheduleClose);
         hoverTipEl.querySelector('[data-close-et-entry]').addEventListener('click', function () { setEtEntryEnabled(false); });
         hoverTipEl.querySelector('[data-open-et-settings]').addEventListener('click', function () { showEtSettings(); });
@@ -1095,7 +1115,8 @@
       var tag = contentTypeTag(c.contentType);
       return '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
-        esc(c.label) + (tag ? '<i class="lui-chip-tag">' + tag + '</i>' : '') + '</button>';
+        (tag ? '<span class="lui-chip-tag">' + esc(tag) + '</span>' : '') +
+        '<span class="lui-chip-label">' + esc(c.label) + '</span></button>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
       chipEl.addEventListener('click', function () {

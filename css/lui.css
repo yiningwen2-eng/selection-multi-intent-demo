@@ -254,23 +254,25 @@
 .lui-chips { position: relative; display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .lui-chip-list { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .lui-chip {
-  display: inline-flex; align-items: center; gap: 2px;
-  padding: 4px 12px; cursor: pointer; user-select: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px 0 6px; cursor: pointer; user-select: none;
   border: none; font-family: inherit; white-space: nowrap;
-  font-size: var(--kd-font-size-sub-base);
-  color: var(--kd-color-text-secondary);
-  background: var(--kd-color-fill-base);
+  font-size: 12px; line-height: 1;
+  color: #1a1d23;
+  background: #f7f8fa;
   border-radius: var(--kd-border-radius-circle);
   box-shadow: var(--kd-box-shadow-small);
+  max-width: 200px;
 }
 .lui-chip:hover, .lui-chip.is-open {
-  color: var(--kd-color-text-primary);
-  background: var(--kd-color-fill-regular);
+  color: #1a1d23;
+  background: #edf4ff;
 }
+.lui-chip-label { overflow: hidden; text-overflow: ellipsis; }
 .lui-chip-tag {
-  display: inline-flex; align-items: center; margin-left: 4px;
-  padding: 0 5px; height: 16px; border-radius: 8px;
-  font-size: 10px; font-style: normal; line-height: 16px;
+  flex-shrink: 0; display: inline-flex; align-items: center;
+  padding: 0 6px; height: 18px; border-radius: 9px;
+  font-size: 10px; font-style: normal; line-height: 18px;
   color: #1e5fc7; background: #edf4ff;
 }
 .lui-chip[data-type="create_table"] .lui-chip-tag,
