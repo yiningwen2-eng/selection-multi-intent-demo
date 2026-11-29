@@ -209,7 +209,8 @@
 .lui-setting-switch.is-on i { transform: translateX(14px); }
 
 /* ── 单行 LUI 输入框（视觉参照 agent.css .ag-input-card，单行胶囊形态） ── */
-.lui-bar { position: fixed; z-index: var(--kd-z-index-popover); width: 520px; max-width: calc(100vw - 16px); }
+.lui-bar { position: fixed; z-index: var(--kd-z-index-popover); width: 520px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+.lui-bar-et-entry .lui-chips-row { width: 100%; justify-content: space-between; }
 .lui-bar-card {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 12px;
@@ -285,24 +286,22 @@
 /* icon 延展态：轻量推荐长条（与角标互斥，无输入框） */
 .lui-lite-rec {
   position: fixed; z-index: 10050;
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: 8px;
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 16px));
   padding: 4px 6px 4px 4px;
   background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
   box-shadow: 0 6px 18px rgba(20, 30, 50, .14);
-  max-width: min(560px, calc(100vw - 24px));
   opacity: 1;
-  transform: scaleX(1);
-  transform-origin: left center;
-  transition: opacity .22s ease, transform .22s ease;
-  animation: lui-lite-in .28s ease-out;
+  transition: opacity .22s ease;
+  animation: lui-lite-in .22s ease-out;
 }
 @keyframes lui-lite-in {
-  from { opacity: 0; transform: scaleX(.86); }
-  to { opacity: 1; transform: scaleX(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .lui-lite-rec.is-fading-out {
   opacity: 0;
-  transform: scaleX(.9);
   pointer-events: none;
   animation: none;
 }
@@ -319,7 +318,7 @@
   color: inherit;
 }
 .lui-lite-logo:hover { background: #f3f4f6; }
-.lui-lite-rec-items { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.lui-lite-rec-items { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; flex: 1; }
 .lui-lite-item {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 999px;

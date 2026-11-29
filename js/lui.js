@@ -152,6 +152,7 @@
   var liteHoldStartedAt = 0;
   var hasLiteOffered = false;                  // 本选区是否已主动延展过（收回后不再自动展）
   var lastLitePool = [];                       // 供收回后 hover tip 预览
+  var lastEntryPos = null;                     // 轻量条/完整态共用左上角与宽度，避免点击跳动
   var hoverTipEl = null, settingsEl = null;    // 表格入口 hovertip / WPS AI 设置 mock
   var hoverTimer = null;
   var barCtx = null;
@@ -460,6 +461,34 @@
     if (ms == null) ms = 5000;
     return Math.max(0, ms);
   }
+  function entryPanelW() {
+    return Math.min(520, Math.max(280, window.innerWidth - 16));
+  }
+  function captureEntryPos() {
+    var r = null;
+    if (liteRecEl) r = liteRecEl.getBoundingClientRect();
+    else if (tblBtnEl && tblBtnEl.style.display !== 'none') r = tblBtnEl.getBoundingClientRect();
+    if (!r) return lastEntryPos;
+    var w = entryPanelW();
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    lastEntryPos = { left: left, top: r.top, width: w };
+    return lastEntryPos;
+  }
+  function placeEtEntryPanel(elm, pinChips) {
+    var pos = lastEntryPos || captureEntryPos();
+    if (!pos) return false;
+    elm.style.width = pos.width + 'px';
+    elm.style.maxWidth = 'calc(100vw - 16px)';
+    elm.style.left = pos.left + 'px';
+    var top = pos.top;
+    if (pinChips) {
+      var chipsRow = elm.querySelector('.lui-chips-row');
+      if (chipsRow) top = pos.top - chipsRow.offsetTop;
+    }
+    top = Math.max(8, Math.min(top, window.innerHeight - elm.offsetHeight - 8));
+    elm.style.top = top + 'px';
+    return true;
+  }
   function scheduleDwellLite(tab) {
     clearDwellTimer();
     clearLiteHold();
@@ -561,8 +590,8 @@
       : (recPoolForContext(ctx).lite || []);
     if (!pool.length) return;
     lastLitePool = pool.slice();
-    /* 同一载体：隐藏独立 icon，在其位置延展成长条（左侧保留 logo） */
-    var anchor = (tblBtnEl && tblBtnEl.getBoundingClientRect()) || ctx.rect;
+    /* 与完整态共用宽度/左锚点：从 icon 左缘起铺满 520，点击后只叠输入框、芯片行不左右跳 */
+    captureEntryPos();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
     liteRecEl = el(
       '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区轻量推荐">' +
@@ -580,10 +609,11 @@
         '<button type="button" class="lui-lite-expand" title="打开输入框，自己写要求">写要求</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
-    var left = Math.max(8, Math.min((anchor.left || 0), window.innerWidth - liteRecEl.offsetWidth - 8));
-    var top = Math.max(8, Math.min((anchor.top || 0), window.innerHeight - liteRecEl.offsetHeight - 8));
-    liteRecEl.style.left = left + 'px';
-    liteRecEl.style.top = top + 'px';
+    if (!placeEtEntryPanel(liteRecEl, false)) {
+      var fallback = (tblBtnEl && tblBtnEl.getBoundingClientRect()) || ctx.rect;
+      liteRecEl.style.left = Math.max(8, fallback.left || 0) + 'px';
+      liteRecEl.style.top = Math.max(8, fallback.top || 0) + 'px';
+    }
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     liteRecEl.addEventListener('mouseenter', pauseLiteCollapse);
     liteRecEl.addEventListener('mouseleave', function () {
@@ -655,6 +685,7 @@
     closeLiteRec(false);
     hasLiteOffered = false;
     lastLitePool = [];
+    lastEntryPos = null;
     closeTblBtn(); closeObjMenu(); closeHoverTip();
     var ctx = Editors.getContext(tab);
     var key = etContextKey(ctx);
@@ -967,6 +998,8 @@
   /* opts: { bare: 不带 chips（补充要求形态）, cover: 覆盖定位锚 rect（决策条位置）, onBack: 返回按钮回调 } */
   function openBar(ctx, prefill, opts) {
     opts = opts || {};
+    var etCells = !!(cur && cur.tab && cur.tab.type === 'et' && ctx && ctx.type === 'cells');
+    if (etCells) captureEntryPos();
     if (opts.keepObjMenu) { closeMenu(); closeTblBtn(); closeBar('replace'); }
     else closeFloats('replace');
     barCtx = ctx;
@@ -1002,7 +1035,7 @@
         '</div>'
       : '';
     barEl = el(
-      '<div class="lui-bar">' +
+      '<div class="lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + '">' +
         '<div class="lui-bar-card">' +
           (opts.onBack
             ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
@@ -1016,6 +1049,7 @@
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
     else if (cur.tab.type === 'et' && ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
+    else if (etCells && placeEtEntryPanel(barEl, true)) { /* 与轻量条左右对齐，输入叠在芯片上方 */ }
     else placeFixed(barEl, ctx.rect, !!opts.above);
 
     var input = barEl.querySelector('.lui-bar-input');
