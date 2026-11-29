@@ -478,8 +478,19 @@
         : (Editors.getContext(tab) || fallbackCtx());
       openBar(ctx, ''); // 点 icon → 完整输入+推荐+常用/收藏
     });
-    /* 推荐就绪后：icon 延展为轻量长条；展示约 5s 收回 icon；同选区不自动再展 */
-    if (tab.type === 'et') scheduleDwellLite(tab);
+    /* A/B：不出 icon，直接短指令（避免图标↔指令闪动）；C 才先出 icon；D 旧延展对照 */
+    if (tab.type === 'et') {
+      var vEntry = demoVariant();
+      if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
+        tblBtnEl.style.display = 'none';
+        lastEntryPos = {
+          left: parseFloat(tblBtnEl.style.left) || 8,
+          top: parseFloat(tblBtnEl.style.top) || 8,
+          width: entryPanelW()
+        };
+      }
+      scheduleDwellLite(tab);
+    }
   };
 
   var dwellTimer = null;
@@ -501,9 +512,9 @@
       if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
       return 2000;
     }
-    /* A/B：选区稳定后很快出短指令，不等「先看 icon 两秒」 */
+    /* A/B：直接出短指令，不经 icon；无额外等待 */
     if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
-    return 280;
+    return 0;
   }
   function entryPanelW() {
     return Math.min(520, Math.max(280, window.innerWidth - 16));
