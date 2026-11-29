@@ -257,34 +257,36 @@
   };
 
   /* 按选区 shape 出不同短指令：表头 / 整列 / 整行 / 公式块 / 空白 / 数据块… 禁止一刀切「建表+填表+样式」 */
+  /* 分轨对齐现网点击：美化表格/整理数据/统一样式/计算分析 为头部；建表不做默认四条 */
   function liteIdsForShape(shape, ctx) {
     switch (shape) {
       case 'header_only':
-        return ['rename_hdr', 'freeze', 'header_style', 'fill'];
+        return ['rename_hdr', 'header_style', 'fill', 'beautify'];
       case 'header_with_body':
-        return ['fill', 'header_style', 'calc', 'chart'];
+        return ['beautify', 'tidy', 'calc', 'fill'];
       case 'whole_col':
       case 'numeric_col':
         return ctx && ctx.numCount > 0
-          ? ['col_sum', 'highlight', 'dedupe', 'fill_blank']
-          : ['dedupe', 'split_col', 'classify', 'fill_blank'];
+          ? ['tidy', 'highlight', 'calc', 'pivot']
+          : ['tidy', 'dedupe', 'highlight', 'split_col'];
       case 'text_col':
-        return ['dedupe', 'split_col', 'extract', 'classify'];
+        return ['tidy', 'dedupe', 'split_col', 'extract'];
       case 'whole_row':
       case 'single_row':
-        return ['insert_row', 'del_empty', 'row_to_col', 'beautify'];
+        return ['tidy', 'beautify', 'insert_row', 'del_empty'];
       case 'multi_row':
-        return ['del_empty', 'tidy', 'sort_filter', 'beautify'];
+        return ['tidy', 'beautify', 'del_empty', 'sort_filter'];
       case 'formula_block':
-        return ['explain_fx', 'check_fx', 'fix_fx', 'fx_to_val'];
+        /* 现网 chip 点击几乎无公式类；实验位放后，头部仍留整理/计算 */
+        return ['calc', 'explain_fx', 'check_fx', 'tidy'];
       case 'empty_block':
-        return ['template', 'fill', 'clone', 'tidy'];
+        return ['template', 'tidy', 'beautify', 'fill'];
       case 'data_block':
       default:
         if (ctx && ctx.numCount >= ctx.textCount && ctx.numCount > 0) {
-          return ['calc', 'chart', 'pivot', 'highlight'];
+          return ['beautify', 'tidy', 'calc', 'pivot'];
         }
-        return ['tidy', 'sort_filter', 'extract', 'beautify'];
+        return ['beautify', 'tidy', 'calc', 'header_style'];
     }
   }
 
