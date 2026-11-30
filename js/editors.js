@@ -1268,8 +1268,7 @@
   var CANVAS = { wps: canvasWps, et: canvasEt, wpp: canvasWpp, pdf: canvasPdf };
   var BIND = { wps: bindWps, et: bindEt, wpp: bindWpp, pdf: bindPdf };
 
-  /* et 上下文：图表 → {type:'chart', chartId/name/kind/dataRange, rect}；区选 → { type:'cells', range:{r1,c1,r2,c2}, a1:'B2:D5', a1Start:'B2', text:选区值摘要,
-     rect:选区左下角格 rect }；单格 → 光标态（rect=锚点格） */
+  /* et 上下文：图表 → {type:'chart', ... rect}；区选 → { type:'cells', ..., rect:选区外框包围盒（供入口锚在右下角）}；单格 → 光标态 */
   function etGetContext(tab, root) {
     var m = tab.doc;
     if (m.chartSelected && m.chart) {
@@ -1329,17 +1328,18 @@
       else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
       else if (cols === 1 && rows >= 2) shape = 'text_col';
       else if (rows === 1 && cols >= 2) shape = 'single_row';
-      /* 整块选区包围盒（供入口锚到右下角外侧，勿只用单格） */
       var tl = root.querySelector('td[data-r="' + rg.r1 + '"][data-c="' + rg.c1 + '"]');
       var br = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
-      var selBox = root.getBoundingClientRect();
+      var rect;
       if (tl && br) {
-        var rTl = tl.getBoundingClientRect();
-        var rBr = br.getBoundingClientRect();
-        selBox = {
-          left: rTl.left, top: rTl.top, right: rBr.right, bottom: rBr.bottom,
-          width: rBr.right - rTl.left, height: rBr.bottom - rTl.top
+        var a = tl.getBoundingClientRect();
+        var b = br.getBoundingClientRect();
+        rect = {
+          left: a.left, top: a.top, right: b.right, bottom: b.bottom,
+          width: b.right - a.left, height: b.bottom - a.top
         };
+      } else {
+        rect = root.getBoundingClientRect();
       }
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
@@ -1348,7 +1348,7 @@
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
         isWholeRow: isWholeRow, isWholeCol: isWholeCol,
         blockIdx: -1, start: 0, end: 0,
-        rect: selBox };
+        rect: rect };
     }
     var td = root.querySelector('td[data-r="' + m.sel.r + '"][data-c="' + m.sel.c + '"]');
     return { type: 'cursor', text: m.cells[etAddr(m.sel.r, m.sel.c)] || '', blockIdx: -1, start: 0, end: 0,

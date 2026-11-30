@@ -152,7 +152,10 @@
   var liteHoldStartedAt = 0;
   var hasLiteOffered = false;                  // 本选区是否已主动延展过（收回后不再自动展）
   var lastLitePool = [];                       // 供收回后 hover tip 预览
-  var lastEntryPos = null;                     // 轻量条/完整态共用左上角与宽度，避免点击跳动
+  var lastEntryPos = null;                     // 轻量条/完整态共用：右下角锚点换算出的 left/top/width
+  /* 锚点规则（现网图1）：选区外框右下角外侧
+     - S0 icon：紧贴选区 right/bottom 外侧（略偏右下）
+     - S1/S2：同一角点，面板右缘与 icon 右缘对齐，向左铺开、向下展开 */
   var hoverTipEl = null, settingsEl = null;    // 表格入口 hovertip / WPS AI 设置 mock
   var hoverTimer = null;
   var barCtx = null;
@@ -244,16 +247,11 @@
     return ids.map(shortCmd).filter(Boolean).slice(0, 4);
   }
 
-  /* 交互方案：A 就绪即出 / B 常驻 / C 图标待命 / D 旧延展 / E 内联四推荐（A时序·图1样式） */
+  /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
   function demoVariant() {
     var v = (window.DEMO_VARIANT || 'A').toUpperCase();
-    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D' && v !== 'E') v = 'A';
+    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D') v = 'A';
     return v;
-  }
-  function isInlineE() { return demoVariant() === 'E'; }
-  function isDirectLite() {
-    var v = demoVariant();
-    return v === 'A' || v === 'B' || v === 'E';
   }
   LUI.getDemoVariant = demoVariant;
   LUI.setDemoVariant = function (v) {
@@ -417,10 +415,7 @@
   function placeholderFor(ctx) {
     if (cur.tab.type !== 'et') return '描述您想做的任何更改…';
     if (ctx.type === 'chart') return '说说你想怎么调整这个图表';
-    if (ctx.type === 'cells') {
-      if (isInlineE()) return '输入要求或提问';
-      return '说说你想怎么处理这块数据';
-    }
+    if (ctx.type === 'cells') return '说说你想怎么处理这块数据';
     return '描述你想做的任何更改';
   }
 
@@ -529,65 +524,44 @@
     });
   };
 
-  /* 表格区选入口：锚点按图1 — 选区右下角外侧（bottom-right），非左下/选区中部。
-     单格/无区选不出。et：读整块 sel 包围盒；wps 内嵌表仍用角格近似。 */
-  function clampPos(left, top, w, h) {
-    var L = Math.max(8, Math.min(left, window.innerWidth - w - 8));
-    var T = Math.max(8, Math.min(top, window.innerHeight - h - 8));
-    return { left: L, top: T };
-  }
-  /* 图1：icon / 长条右缘对齐选区右缘，顶边贴选区底边外侧 */
-  function anchorSelBottomRight(selRect, w, h) {
-    var gap = 4;
-    var left = (selRect.right != null ? selRect.right : selRect.left + selRect.width) - w;
-    var top = (selRect.bottom != null ? selRect.bottom : selRect.top + selRect.height) + gap;
-    if (top + h > window.innerHeight - 8) {
-      top = (selRect.bottom != null ? selRect.bottom : selRect.top + selRect.height) - h - gap;
-    }
-    return clampPos(left, top, w, h);
-  }
+  /* 表格区选小按钮（PRD 4.1 形态③）：区选完成只先出轻量入口（选区左下角「AI编辑」单按钮胶囊），
+     点击才唤起输入框（表格场景 chips）；单格/无区选不出。
+     wps 内嵌表格：bindWps 区选 mouseup 后调用（tab.doc.tblSel 已写）；
+     et：bindEt 的 document mouseup 落定后调用（读 tab.doc.selRange）。 */
   LUI.onTblRangeSel = function (tab) {
     if (!cur || cur.tab !== tab || playing || barEl) return; // 输入框已开：不再出/重建按钮
     if (tab.type === 'et' && !storedOn(ET_ENTRY_SETTING)) return;
+    if (tblBtnEl) return; // 按钮已在且区选未变（含按钮自身点击前的 mouseup）：不重建，重建会让 click 无法派发
+    closeTblBtn();
     var m = tab.doc;
     var cell = null, rng = null, bi = -1;
-    var selRect = null;
-    var etCtx = null;
-    var selKey = '';
     if (tab.type === 'wps') {
       if (!m.tblSel) return;
       bi = m.tblSel.blockIdx;
       rng = m.tblSel;
-      selKey = 'wps:' + bi + ':' + rng.r1 + ':' + rng.c1 + ':' + rng.r2 + ':' + rng.c2;
       var tbl = cur.docEl.childNodes[bi];
       var tr = tbl && tbl.rows && tbl.rows[rng.r2];
-      cell = tr && tr.cells[rng.c2 != null ? rng.c2 : rng.c1];
-      if (!cell) return;
-      selRect = cell.getBoundingClientRect();
-    } else {
+      cell = tr && tr.cells[rng.c1]; // 选区左下角格
+    } else { // et：selRange 非空即区选（单选 selRange=null）
       if (!m.selRange) return;
       rng = m.selRange;
-      etCtx = Editors.getContext(tab);
+      var etCtx = Editors.getContext(tab);
       if (!etCtx || etCtx.type !== 'cells') return;
       var rangeKey = 'cells:' + etCtx.a1;
-      selKey = rangeKey;
-      if (m.etAiSentKey === rangeKey) return;
-      selRect = etCtx.rect;
-      if (!selRect || !(selRect.width || selRect.height)) return;
+      if (m.etAiSentKey === rangeKey) return; // 当前选区已发送：入口隐藏，直到选区变化
+      cell = cur.root.querySelector('td[data-r="' + rng.r2 + '"][data-c="' + rng.c2 + '"]');
     }
-    /* 同选区重复 mouseup（点 icon 前）不重建，避免吃掉 click；换选区则重锚到新右下角 */
-    if (tblBtnEl && tblBtnEl.getAttribute('data-sel') === selKey) return;
-    closeTblBtn();
-    hasLiteOffered = false;
-    lastLitePool = [];
-    tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '" data-sel="' + esc(selKey) + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
+    if (!cell) return;
+    var rect = cell.getBoundingClientRect();
+    var etCtx0 = tab.type === 'et' ? Editors.getContext(tab) : null;
+    var selRect = (etCtx0 && etCtx0.rect) ? etCtx0.rect : rect;
+    tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
     document.body.appendChild(tblBtnEl);
-    var btnW = tblBtnEl.offsetWidth || 36;
-    var btnH = tblBtnEl.offsetHeight || 36;
-    var iconPos = anchorSelBottomRight(selRect, btnW, btnH);
+    /* 图1：icon 锚在选区右下角外侧 */
+    var iconPos = anchorIconAtSelBR(selRect, tblBtnEl.offsetWidth || 32, tblBtnEl.offsetHeight || 32);
     tblBtnEl.style.left = iconPos.left + 'px';
     tblBtnEl.style.top = iconPos.top + 'px';
-    tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 不塌选区
     if (tab.type === 'et') setupEtEntryHover(tblBtnEl.querySelector('.lui-et-entry'));
     tblBtnEl.querySelector('.lui-ai-btn').addEventListener('click', function () {
       clearDwellTimer();
@@ -595,15 +569,15 @@
       closeLiteRec(false);
       var ctx = tab.type === 'wps'
         ? { type: 'table', text: '', blockIdx: bi, start: 0, end: 0,
-            tblRange: { r1: rng.r1, c1: rng.c1, r2: rng.r2, c2: rng.c2 }, rect: selRect }
+            tblRange: { r1: rng.r1, c1: rng.c1, r2: rng.r2, c2: rng.c2 }, rect: rect }
         : (Editors.getContext(tab) || fallbackCtx());
-      openBar(ctx, '');
+      openBar(ctx, ''); // 点 icon → 完整输入+推荐+常用/收藏
     });
+    /* 确认清单主路径 A/B：松手不开场 icon，直接短指令；C/D 才先见 icon */
     if (tab.type === 'et') {
-      var panelW = entryPanelW();
-      var panelPos = anchorSelBottomRight(selRect, panelW, 48);
-      lastEntryPos = { left: panelPos.left, top: panelPos.top, width: panelW };
-      if (isDirectLite() && !hasLiteOffered) {
+      var vEntry = demoVariant();
+      lastEntryPos = panelPosFromSelBR(selRect, entryPanelW());
+      if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
       }
       scheduleDwellLite(tab);
@@ -629,53 +603,74 @@
       if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
       return 2000;
     }
-    /* A/B/E：直接出短指令，不经 icon；无额外等待 */
+    /* A/B：直接出短指令，不经 icon；无额外等待 */
     if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
     return 0;
   }
-  function chatBubbleGlyph() {
-    /* 优先用图标库气泡；无则内联简易对话框 */
-    try {
-      if (typeof icon === 'function') {
-        var s = icon('bubble', 16);
-        if (s && s.indexOf('svg') >= 0) return s;
-      }
-    } catch (e) {}
-    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-      '<path d="M3.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8.2L5.5 14v-2.5H3.5A1.5 1.5 0 0 1 2 10V5a1.5 1.5 0 0 1 1.5-1.5z" stroke="currentColor" fill="none" stroke-linejoin="round"/>' +
-      '</svg>';
-  }
   function entryPanelW() {
-    /* E 内联 4 推荐略宽，避免 chip 挤掉输入区 */
-    var max = isInlineE() ? 560 : 520;
-    return Math.min(max, Math.max(280, window.innerWidth - 16));
+    return Math.min(520, Math.max(280, window.innerWidth - 16));
+  }
+  var ANCHOR_GAP_X = 6;
+  var ANCHOR_GAP_Y = 4;
+  var ICON_SLOT = 32; /* 与 .lui-et-entry 视觉尺寸接近，供面板右缘对齐 */
+  function normalizeSelRect(r) {
+    if (!r) return null;
+    var left = r.left, top = r.top;
+    var right = r.right != null ? r.right : (r.left + (r.width || 0));
+    var bottom = r.bottom != null ? r.bottom : (r.top + (r.height || 0));
+    return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
+  }
+  /* S0：选区右下角外侧 */
+  function anchorIconAtSelBR(sel, iw, ih) {
+    sel = normalizeSelRect(sel);
+    iw = iw || ICON_SLOT; ih = ih || ICON_SLOT;
+    var left = sel.right + ANCHOR_GAP_X;
+    var top = sel.bottom + ANCHOR_GAP_Y;
+    if (left + iw > window.innerWidth - 8) left = Math.max(8, sel.right - iw - ANCHOR_GAP_X);
+    if (top + ih > window.innerHeight - 8) top = Math.max(8, sel.bottom - ih - ANCHOR_GAP_Y);
+    if (left < 8) left = 8;
+    if (top < 8) top = 8;
+    return { left: left, top: top };
+  }
+  /* S1/S2：右缘对齐「选区右 + gap + icon 宽」，向左铺、顶边与 icon 同高 */
+  function panelPosFromSelBR(sel, width) {
+    sel = normalizeSelRect(sel);
+    var w = Math.min(width || entryPanelW(), window.innerWidth - 16);
+    var anchorRight = sel.right + ANCHOR_GAP_X + ICON_SLOT;
+    if (anchorRight > window.innerWidth - 8) anchorRight = window.innerWidth - 8;
+    var left = anchorRight - w;
+    if (left < 8) { left = 8; w = Math.min(w, window.innerWidth - 16); }
+    var top = sel.bottom + ANCHOR_GAP_Y;
+    if (top + 56 > window.innerHeight - 8) top = Math.max(8, sel.top - 56);
+    return { left: left, top: top, width: w, anchorRight: anchorRight };
+  }
+  function refreshAnchorFromCtx(ctx) {
+    if (!ctx || ctx.type !== 'cells' || !ctx.rect) return lastEntryPos;
+    lastEntryPos = panelPosFromSelBR(ctx.rect, entryPanelW());
+    return lastEntryPos;
   }
   function captureEntryPos() {
-    /* 优先用当前选区包围盒右下角外侧（与 icon 同族）；勿改回左对齐 */
+    /* 优先用选区右下角重算，避免沿用错误的左下/左对齐历史坐标 */
     if (cur && cur.tab && cur.tab.type === 'et') {
       var ctx = Editors.getContext(cur.tab);
-      if (ctx && ctx.type === 'cells' && ctx.rect) {
-        var w = entryPanelW();
-        var p = anchorSelBottomRight(ctx.rect, w, 48);
-        lastEntryPos = { left: p.left, top: p.top, width: w };
-        return lastEntryPos;
-      }
+      if (ctx && ctx.type === 'cells' && ctx.rect) return refreshAnchorFromCtx(ctx);
     }
     var r = null;
     if (liteRecEl) r = liteRecEl.getBoundingClientRect();
     else if (tblBtnEl && tblBtnEl.style.display !== 'none') r = tblBtnEl.getBoundingClientRect();
     if (!r || !(r.width || r.height)) return lastEntryPos;
-    var w2 = entryPanelW();
-    var left = r.right - w2;
-    var p2 = clampPos(left, r.top, w2, 48);
-    lastEntryPos = { left: p2.left, top: p2.top, width: w2 };
+    var w = entryPanelW();
+    var right = r.right;
+    var left = right - w;
+    if (left < 8) left = 8;
+    lastEntryPos = { left: left, top: r.top, width: w, anchorRight: right };
     return lastEntryPos;
   }
   function syncEntryPosFrom(elm) {
     if (!elm) return;
     var r = elm.getBoundingClientRect();
     if (!r.width) return;
-    lastEntryPos = { left: r.left, top: r.top, width: r.width };
+    lastEntryPos = { left: r.left, top: r.top, width: r.width, anchorRight: r.right };
   }
   function placeEtEntryPanel(elm, pinChips) {
     var pos = lastEntryPos || captureEntryPos();
@@ -695,9 +690,11 @@
   function placeEtBar(ctx) {
     if (!barEl || !ctx) return;
     if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
-    /* E 芯片在卡片内，不按下方 chips-row 上移 */
-    else if (barEl.classList.contains('lui-bar-et-entry') &&
-      placeEtEntryPanel(barEl, !barEl.classList.contains('lui-bar-et-inline'))) return;
+    else if (ctx.type === 'cells') {
+      refreshAnchorFromCtx(ctx);
+      if (placeEtEntryPanel(barEl, true)) return;
+    }
+    else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, true)) return;
     else placeFixed(barEl, ctx.rect, false);
   }
   function inputGlyph() {
@@ -812,20 +809,17 @@
       : (recPoolForContext(ctx).lite || []);
     if (!pool.length) return;
     lastLitePool = pool.slice();
-    /* 与完整态共用宽度/左锚点：从 icon 左缘起铺满 520，点击后只叠输入框、芯片行不左右跳 */
-    captureEntryPos();
+    /* 与完整态共用右下角锚点：面板右缘对齐选区右下外侧，向左铺开 */
+    refreshAnchorFromCtx(ctx);
     if (tblBtnEl) tblBtnEl.style.display = 'none';
     var useShort = demoVariant() !== 'D';
-    var expandBtn = isInlineE()
-      ? '<button type="button" class="lui-lite-expand is-icon-only" title="打开输入" aria-label="打开输入">' + chatBubbleGlyph() + '</button>'
-      : '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>';
     liteRecEl = el(
-      '<div class="lui-lite-rec is-morph' + (isInlineE() ? ' is-inline-e' : '') + '" role="listbox" aria-label="选区快捷指令">' +
+      '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区快捷指令">' +
         '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入">' +
           icon('lingxi_logo_m', 16) +
         '</button>' +
         '<div class="lui-lite-rec-items">' +
-          pool.slice(0, 4).map(function (it, i) {
+          pool.map(function (it, i) {
             var title = it.title || it.label || '';
             var tip = it.prompt || title;
             if (useShort) {
@@ -839,13 +833,14 @@
             '</button>';
           }).join('') +
         '</div>' +
-        expandBtn +
+        '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
     if (!placeEtEntryPanel(liteRecEl, false)) {
-      var fallback = (tblBtnEl && tblBtnEl.getBoundingClientRect()) || ctx.rect;
-      liteRecEl.style.left = Math.max(8, fallback.left || 0) + 'px';
-      liteRecEl.style.top = Math.max(8, fallback.top || 0) + 'px';
+      var fb = panelPosFromSelBR(ctx.rect, entryPanelW());
+      liteRecEl.style.left = fb.left + 'px';
+      liteRecEl.style.top = fb.top + 'px';
+      liteRecEl.style.width = fb.width + 'px';
     }
     syncEntryPosFrom(liteRecEl);
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -1244,30 +1239,10 @@
     clearDwellTimer();
     clearLiteHold();
     closeLiteRec(false, true);
-    /* E：与 S1 同一组最多 4 条短推荐；无常用；芯片内联在输入条右侧 */
-    var inlineE = etCells && isInlineE() && !opts.bare;
-    var chips = null;
-    if (!opts.bare) {
-      if (inlineE) {
-        var poolE = (lastLitePool && lastLitePool.length)
-          ? lastLitePool
-          : (recPoolForContext(ctx).lite || []);
-        chips = poolE.slice(0, 4).map(function (it) {
-          return {
-            label: it.title || it.label,
-            prompt: it.prompt,
-            contentType: it.contentType || 'instruction',
-            action: 'fill_prompt',
-            desc: it.prompt
-          };
-        });
-        lastLitePool = poolE.slice(0, 4);
-      } else {
-        chips = chipsForContext(ctx);
-      }
-    }
+    var chips = opts.bare ? null : chipsForContext(ctx);
     if (chips && !chips.length) chips = null;
-    var showFrequent = !inlineE && cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
+    /* 完整态对齐现网：无设置齿轮。关入口只走 S0 tip。常用=个人资产，见 loadFrequentStore */
+    var showFrequent = cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
     var frequentBtn = showFrequent
       ? '<div class="lui-bar-frequent-wrap">' +
           '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="我的常用与收藏">' +
@@ -1276,27 +1251,17 @@
           '<div class="lui-frequent-menu" role="menu" hidden></div>' +
         '</div>'
       : '';
-    var barClass = 'lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + (inlineE ? ' lui-bar-et-inline' : '');
-    var cardInner;
-    if (inlineE) {
-      cardInner =
-        '<button type="button" class="lui-bar-lead" title="输入" aria-label="聚焦输入">' + chatBubbleGlyph() + '</button>' +
-        '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
-        (chips ? '<div class="lui-bar-chips-inline"><div class="lui-chips"></div></div>' : '') +
-        '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>';
-    } else {
-      cardInner =
-        (opts.onBack
-          ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
-          : '') +
-        '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
-        frequentBtn +
-        '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>';
-    }
     barEl = el(
-      '<div class="' + barClass + '">' +
-        '<div class="lui-bar-card">' + cardInner + '</div>' +
-        (!inlineE && chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
+      '<div class="lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + '">' +
+        '<div class="lui-bar-card">' +
+          (opts.onBack
+            ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
+            : '') +
+          '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
+          frequentBtn +
+          '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>' +
+        '</div>' +
+        (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
       '</div>');
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
@@ -1321,8 +1286,6 @@
     input.focus();
     input.select();
 
-    var leadBtn = barEl.querySelector('.lui-bar-lead');
-    if (leadBtn) leadBtn.addEventListener('click', function () { input.focus(); });
     var backBtn = barEl.querySelector('.lui-bar-back');
     if (backBtn) backBtn.addEventListener('click', function () { closeBar(); opts.onBack(); });
     input.addEventListener('input', function () { sendBtn.disabled = !input.value.trim(); autoGrowInput(input); });
@@ -1337,8 +1300,8 @@
     });
     sendBtn.addEventListener('click', function () { if (input.value.trim()) submit(ctx, input.value.trim()); });
 
-    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn, { simple: inlineE });
-    if (!inlineE) wireFrequentMenu(barEl, input, sendBtn);
+    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn);
+    wireFrequentMenu(barEl, input, sendBtn);
   }
 
   /* ── 常用 / 收藏：个人资产，与场景推荐分区 ──
@@ -1516,22 +1479,17 @@
     return '';
   }
 
-  function paintChips(box, chips, ctx, input, sendBtn, paintOpts) {
-    paintOpts = paintOpts || {};
-    var simple = !!paintOpts.simple;
+  function paintChips(box, chips, ctx, input, sendBtn) {
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
-      var tag = simple ? '' : contentTypeTag(c.contentType);
-      var favOn = !simple && isFavorited(c.prompt || c.label);
-      var favBtn = simple ? '' : (
-        '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-fav-i="' + i + '" title="' +
-          (favOn ? '取消收藏' : '收藏到「常用」') + '" aria-label="收藏">' + (favOn ? '★' : '☆') + '</button>'
-      );
+      var tag = contentTypeTag(c.contentType);
+      var favOn = isFavorited(c.prompt || c.label);
       return '<span class="lui-chip-wrap">' +
         '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
         (tag ? '<span class="lui-chip-tag">' + esc(tag) + '</span>' : '') +
         '<span class="lui-chip-label">' + esc(c.label) + '</span></button>' +
-        favBtn +
+        '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-fav-i="' + i + '" title="' +
+          (favOn ? '取消收藏' : '收藏到「常用」') + '" aria-label="收藏">' + (favOn ? '★' : '☆') + '</button>' +
         '</span>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip-fav'), function (favEl) {
@@ -1555,7 +1513,7 @@
         box.classList.remove('is-sub');
 
         /* 模板/样式/格式/建表：写入类型说明，不假装成一条编辑指令 */
-        if (!simple && chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
+        if (chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
           var typed = '【' + (contentTypeTag(chip.contentType) || '推荐') + '】' + chip.label +
             (chip.desc ? ' · ' + chip.desc : '');
           input.value = chip.prompt || typed;
@@ -1570,7 +1528,7 @@
         sendBtn.disabled = false;
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
-        if (simple || !chip.subs || !chip.subs.length) return;
+        if (!chip.subs || !chip.subs.length) return;
         box.classList.add('is-sub');
         box.insertAdjacentHTML('beforeend', '<div class="lui-sub-list">' +
           chip.subs.map(function (s, si) {
