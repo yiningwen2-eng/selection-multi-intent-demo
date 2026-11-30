@@ -87,16 +87,24 @@
 .ag-card:hover .ag-card-title { color: var(--kd-color-text-brand); }
 .ag-card:hover .ag-card-icon { --kd-color-icon-primary: var(--kd-color-icon-brand); }
 
-/* ── 用户消息：右侧气泡 ── */
+/* ── 用户消息：右侧气泡 + 收藏到常用 ── */
 .ag-msg-user { display: flex; justify-content: flex-end; margin: 12px 0; }
+.ag-msg-user-main { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; gap: 4px; }
 .ag-msg-user .ag-bubble {
-  max-width: 85%; padding: 8px 12px;
+  padding: 8px 12px;
   background: var(--kd-color-fill-medium);
   border-radius: var(--kd-border-radius-extra-large) var(--kd-border-radius-extra-large) var(--kd-border-radius-extra-small) var(--kd-border-radius-extra-large);
   font-size: var(--kd-font-size-base); line-height: var(--kd-line-height-base);
   color: var(--kd-color-text-primary);
   white-space: pre-wrap; word-break: break-word;
 }
+.ag-fav-btn {
+  border: 0; background: transparent; padding: 2px 6px; cursor: pointer;
+  font-size: 12px; line-height: 1.4; color: var(--kd-color-text-secondary, #6b7280);
+  border-radius: 4px;
+}
+.ag-fav-btn:hover { color: var(--kd-color-text-primary, #111); background: rgba(0,0,0,.04); }
+.ag-fav-btn.is-on { color: #d97706; }
 
 /* ── AI 消息：无气泡，纯内容流 ── */
 .ag-msg-ai { margin: 12px 0; }

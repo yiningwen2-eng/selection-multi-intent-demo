@@ -197,9 +197,36 @@
     return aiMsg(s, m);
   }
 
+  /* 侧栏气泡可能带「选区：Sheet1!…」后缀；收藏只存用户原指令 */
+  function promptForFavorite(text) {
+    var t = String(text || '');
+    var cut = t.search(/\n(?:选区|图表|位置)：/);
+    if (cut >= 0) t = t.slice(0, cut);
+    return t.trim();
+  }
   function userMsg(m) {
-    var node = el('<div class="ag-msg-user"><div class="ag-bubble"></div></div>');
+    var node = el(
+      '<div class="ag-msg-user">' +
+        '<div class="ag-msg-user-main">' +
+          '<div class="ag-bubble"></div>' +
+          '<button type="button" class="ag-fav-btn" title="收藏到常用" aria-label="收藏到常用">☆ 收藏</button>' +
+        '</div>' +
+      '</div>');
     node.querySelector('.ag-bubble').textContent = m.text;
+    var favBtn = node.querySelector('.ag-fav-btn');
+    var favText = promptForFavorite(m.text);
+    function syncFav() {
+      var on = !!(favText && window.LUI && LUI.isFavorited && LUI.isFavorited(favText));
+      favBtn.classList.toggle('is-on', on);
+      favBtn.textContent = on ? '★ 已收藏' : '☆ 收藏';
+      favBtn.title = on ? '取消收藏' : '收藏到常用';
+    }
+    syncFav();
+    favBtn.addEventListener('click', function () {
+      if (!favText || !window.LUI || !LUI.toggleFavorite) return;
+      LUI.toggleFavorite(favText);
+      syncFav();
+    });
     return node;
   }
 
