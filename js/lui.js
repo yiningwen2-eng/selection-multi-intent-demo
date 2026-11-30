@@ -612,7 +612,7 @@
   }
   var ANCHOR_GAP_X = 6;
   var ANCHOR_GAP_Y = 4;
-  var ICON_SLOT = 32; /* 与 .lui-et-entry 视觉尺寸接近，供面板右缘对齐 */
+  var ICON_SLOT = 28; /* 与 .lui-et-entry 28px 一致 */
   function normalizeSelRect(r) {
     if (!r) return null;
     var left = r.left, top = r.top;
@@ -620,29 +620,61 @@
     var bottom = r.bottom != null ? r.bottom : (r.top + (r.height || 0));
     return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
   }
-  /* S0：选区右下角外侧 */
-  function anchorIconAtSelBR(sel, iw, ih) {
+  /* 图1 角点：选区右下外侧，作为 icon / 长条 logo 的落点 */
+  function brOrigin(sel) {
     sel = normalizeSelRect(sel);
+    return { x: sel.right + ANCHOR_GAP_X, y: sel.bottom + ANCHOR_GAP_Y, sel: sel };
+  }
+  /* S0：icon 左上角 = 右下角点 */
+  function anchorIconAtSelBR(sel, iw, ih) {
+    var o = brOrigin(sel);
     iw = iw || ICON_SLOT; ih = ih || ICON_SLOT;
-    var left = sel.right + ANCHOR_GAP_X;
-    var top = sel.bottom + ANCHOR_GAP_Y;
-    if (left + iw > window.innerWidth - 8) left = Math.max(8, sel.right - iw - ANCHOR_GAP_X);
-    if (top + ih > window.innerHeight - 8) top = Math.max(8, sel.bottom - ih - ANCHOR_GAP_Y);
+    var left = o.x;
+    var top = o.y;
+    if (left + iw > window.innerWidth - 8) left = Math.max(8, o.sel.right - iw - ANCHOR_GAP_X);
+    if (top + ih > window.innerHeight - 8) top = Math.max(8, o.sel.bottom - ih - ANCHOR_GAP_Y);
     if (left < 8) left = 8;
     if (top < 8) top = 8;
     return { left: left, top: top };
   }
-  /* S1/S2：右缘对齐「选区右 + gap + icon 宽」，向左铺、顶边与 icon 同高 */
+  /* S1：宽度随内容；默认从右下角点向右展开（logo 落在图1位置）；右侧不够则改为右缘钉在角点、向左展开 */
+  function placeLiteAtSelBR(elm, sel) {
+    if (!elm || !sel) return false;
+    var o = brOrigin(sel);
+    elm.style.width = 'max-content';
+    elm.style.maxWidth = 'min(520px, calc(100vw - 16px))';
+    elm.style.left = '-9999px';
+    elm.style.top = '0px';
+    var w = Math.ceil(elm.getBoundingClientRect().width) || 240;
+    var h = Math.ceil(elm.getBoundingClientRect().height) || 36;
+    var left = o.x;
+    var top = o.y;
+    if (left + w > window.innerWidth - 8) {
+      left = Math.max(8, o.x + ICON_SLOT - w); /* 右缘对齐角点+icon 槽 */
+    }
+    if (top + h > window.innerHeight - 8) {
+      top = Math.max(8, o.sel.bottom - h - ANCHOR_GAP_Y);
+    }
+    if (left < 8) left = 8;
+    if (top < 8) top = 8;
+    elm.style.left = left + 'px';
+    elm.style.top = top + 'px';
+    lastEntryPos = { left: left, top: top, width: w, anchorRight: left + w, mode: 'lite' };
+    return true;
+  }
+  /* S2：较宽输入面板；右缘钉在「角点 + icon 槽」，向左铺；不够则缩短宽度，禁止改钉到屏幕左边导致整条左漂 */
   function panelPosFromSelBR(sel, width) {
-    sel = normalizeSelRect(sel);
+    var o = brOrigin(sel);
+    var anchorRight = Math.min(window.innerWidth - 8, o.x + ICON_SLOT);
     var w = Math.min(width || entryPanelW(), window.innerWidth - 16);
-    var anchorRight = sel.right + ANCHOR_GAP_X + ICON_SLOT;
-    if (anchorRight > window.innerWidth - 8) anchorRight = window.innerWidth - 8;
     var left = anchorRight - w;
-    if (left < 8) { left = 8; w = Math.min(w, window.innerWidth - 16); }
-    var top = sel.bottom + ANCHOR_GAP_Y;
-    if (top + 56 > window.innerHeight - 8) top = Math.max(8, sel.top - 56);
-    return { left: left, top: top, width: w, anchorRight: anchorRight };
+    if (left < 8) {
+      left = 8;
+      w = Math.max(200, anchorRight - left);
+    }
+    var top = o.y;
+    if (top + 72 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 72);
+    return { left: left, top: top, width: w, anchorRight: anchorRight, mode: 'full' };
   }
   function refreshAnchorFromCtx(ctx) {
     if (!ctx || ctx.type !== 'cells' || !ctx.rect) return lastEntryPos;
@@ -650,27 +682,17 @@
     return lastEntryPos;
   }
   function captureEntryPos() {
-    /* 优先用选区右下角重算，避免沿用错误的左下/左对齐历史坐标 */
     if (cur && cur.tab && cur.tab.type === 'et') {
       var ctx = Editors.getContext(cur.tab);
       if (ctx && ctx.type === 'cells' && ctx.rect) return refreshAnchorFromCtx(ctx);
     }
-    var r = null;
-    if (liteRecEl) r = liteRecEl.getBoundingClientRect();
-    else if (tblBtnEl && tblBtnEl.style.display !== 'none') r = tblBtnEl.getBoundingClientRect();
-    if (!r || !(r.width || r.height)) return lastEntryPos;
-    var w = entryPanelW();
-    var right = r.right;
-    var left = right - w;
-    if (left < 8) left = 8;
-    lastEntryPos = { left: left, top: r.top, width: w, anchorRight: right };
     return lastEntryPos;
   }
   function syncEntryPosFrom(elm) {
     if (!elm) return;
     var r = elm.getBoundingClientRect();
     if (!r.width) return;
-    lastEntryPos = { left: r.left, top: r.top, width: r.width, anchorRight: r.right };
+    lastEntryPos = { left: r.left, top: r.top, width: r.width, anchorRight: r.right, mode: lastEntryPos && lastEntryPos.mode };
   }
   function placeEtEntryPanel(elm, pinChips) {
     var pos = lastEntryPos || captureEntryPos();
@@ -809,8 +831,6 @@
       : (recPoolForContext(ctx).lite || []);
     if (!pool.length) return;
     lastLitePool = pool.slice();
-    /* 与完整态共用右下角锚点：面板右缘对齐选区右下外侧，向左铺开 */
-    refreshAnchorFromCtx(ctx);
     if (tblBtnEl) tblBtnEl.style.display = 'none';
     var useShort = demoVariant() !== 'D';
     liteRecEl = el(
@@ -836,13 +856,12 @@
         '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
-    if (!placeEtEntryPanel(liteRecEl, false)) {
-      var fb = panelPosFromSelBR(ctx.rect, entryPanelW());
-      liteRecEl.style.left = fb.left + 'px';
-      liteRecEl.style.top = fb.top + 'px';
-      liteRecEl.style.width = fb.width + 'px';
+    /* 关键：logo 落在选区右下角外侧（图1），条随内容宽，不强制 520 */
+    if (!placeLiteAtSelBR(liteRecEl, ctx.rect)) {
+      var ip = anchorIconAtSelBR(ctx.rect);
+      liteRecEl.style.left = ip.left + 'px';
+      liteRecEl.style.top = ip.top + 'px';
     }
-    syncEntryPosFrom(liteRecEl);
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     liteRecEl.addEventListener('mouseenter', pauseLiteCollapse);
     liteRecEl.addEventListener('mouseleave', function () {
