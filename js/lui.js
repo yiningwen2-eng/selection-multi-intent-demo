@@ -193,6 +193,7 @@
   }
 
   /* 短指令库：条上只显示短标题；点后把针对性 prompt 填进输入框。按选区 shape 取子集，禁止一刀切建表/填表/样式 */
+  /* 短指令池：对齐 PC 解密 language 聚类 + funcclick.tab（2026-10-30~11-28） */
   var SHORT_CMDS = {
     tidy: { title: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据：对齐列、去重、补齐空缺，并标出异常行' },
     calc: { title: '计算分析', contentType: 'instruction', prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常' },
@@ -200,6 +201,7 @@
     clone: { title: '做同款', contentType: 'create_table', prompt: '按选中区域的表头与结构，在新工作表做一张同款台账表' },
     chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成合适的图表，并说明为什么选这种图' },
     fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下填写合理的示例明细行，保持科目与金额口径一致' },
+    fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
     template: { title: '套模板', contentType: 'template', prompt: '把选中区域套成费用台账模板（日期/科目/金额/部门/备注）' },
     rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '优化选中表头命名：更短、可排序、便于筛选；保持原列含义不变' },
     freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，滚动时表头始终可见' },
@@ -216,6 +218,10 @@
     check_fx: { title: '查公式错', contentType: 'instruction', prompt: '检查选中区域内的公式错误、循环引用与不一致引用，列出问题清单' },
     fix_fx: { title: '统一公式', contentType: 'instruction', prompt: '把选中区域内同类公式对齐到同一口径，并向下填充到数据末行' },
     fx_to_val: { title: '转成数值', contentType: 'instruction', prompt: '把选中公式的计算结果转为纯数值（可撤销），保留原显示' },
+    to_num: { title: '转成数字', contentType: 'instruction', prompt: '把选中单元格里的文本/货币/百分号统一转成可计算数字，保留原显示口径' },
+    translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本翻译成中文；若已是中文则译成英文，专有名词保持原样' },
+    batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量改选中内容（替换/删前缀/改年份等），先列出将改动的示例再执行' },
+    merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角文本；冲突内容先提示' },
     extract: { title: '提取信息', contentType: 'instruction', prompt: '从选中文本中提取关键字段（日期/金额/人名/部门），整理成表格列' },
     classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列做分类标注，并新增一列类别标签' },
     pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门对选中数据做汇总表，给出合计与占比' },
@@ -256,37 +262,44 @@
     }
   };
 
-  /* 按选区 shape 出不同短指令：表头 / 整列 / 整行 / 公式块 / 空白 / 数据块… 禁止一刀切「建表+填表+样式」 */
-  /* 分轨对齐现网点击：美化表格/整理数据/统一样式/计算分析 为头部；建表不做默认四条 */
+  /* 按选区 shape 分轨：自由输入聚类 × 选区特征 × tab 点击
+     计算/批量改/整理/美化/填充/翻译 为 language 主意图；建表仅条件升权 */
   function liteIdsForShape(shape, ctx) {
+    var emptyish = ctx && ctx.emptyRatio >= 0.35;
     switch (shape) {
       case 'header_only':
-        return ['rename_hdr', 'header_style', 'fill', 'beautify'];
+        return ['fill', 'rename_hdr', 'clone', 'beautify'];
       case 'header_with_body':
-        return ['beautify', 'tidy', 'calc', 'fill'];
+        return emptyish
+          ? ['fill', 'beautify', 'tidy', 'calc']
+          : ['beautify', 'tidy', 'calc', 'fill'];
       case 'whole_col':
       case 'numeric_col':
         return ctx && ctx.numCount > 0
-          ? ['tidy', 'highlight', 'calc', 'pivot']
-          : ['tidy', 'dedupe', 'highlight', 'split_col'];
+          ? ['calc', 'to_num', 'highlight', 'pivot']
+          : ['tidy', 'dedupe', 'split_col', 'translate'];
       case 'text_col':
-        return ['tidy', 'dedupe', 'split_col', 'extract'];
+        return ['translate', 'dedupe', 'split_col', 'extract'];
       case 'whole_row':
       case 'single_row':
-        return ['tidy', 'beautify', 'insert_row', 'del_empty'];
+        return ['merge_cells', 'beautify', 'insert_row', 'del_empty'];
       case 'multi_row':
-        return ['tidy', 'beautify', 'del_empty', 'sort_filter'];
+        return ['tidy', 'del_empty', 'sort_filter', 'beautify'];
       case 'formula_block':
-        /* 现网 chip 点击几乎无公式类；实验位放后，头部仍留整理/计算 */
-        return ['calc', 'explain_fx', 'check_fx', 'tidy'];
+        return ['calc', 'explain_fx', 'to_num', 'check_fx'];
       case 'empty_block':
-        return ['template', 'tidy', 'beautify', 'fill'];
+        return ['template', 'fill', 'clone', 'beautify'];
       case 'data_block':
       default:
         if (ctx && ctx.numCount >= ctx.textCount && ctx.numCount > 0) {
-          return ['beautify', 'tidy', 'calc', 'pivot'];
+          return emptyish
+            ? ['calc', 'fill_down', 'beautify', 'tidy']
+            : ['calc', 'beautify', 'tidy', 'to_num'];
         }
-        return ['beautify', 'tidy', 'calc', 'header_style'];
+        if (ctx && ctx.textCount > ctx.numCount) {
+          return ['beautify', 'tidy', 'translate', 'batch_edit'];
+        }
+        return ['beautify', 'tidy', 'calc', 'batch_edit'];
     }
   }
 
@@ -306,13 +319,30 @@
         desc: it.prompt
       };
     });
-    /* 完整态多给 1～2 个同 shape 延伸项，仍不硬塞无关建表 */
-    if (shape === 'header_only') {
-      full.push({ label: '做同款', prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table', action: 'fill_prompt', desc: '结构复用到新表' });
+    /* 完整态延伸：同 shape 补 1～2 条；建表只在结构可复用时出现 */
+    function pushCmd(id) {
+      var s = SHORT_CMDS[id];
+      if (!s) return;
+      full.push({ label: s.title, prompt: s.prompt, contentType: s.contentType, action: 'fill_prompt', desc: s.prompt });
+    }
+    if (shape === 'header_only' || shape === 'empty_block') {
+      pushCmd('template');
     } else if (shape === 'formula_block') {
-      full.push({ label: '本列汇总', prompt: SHORT_CMDS.col_sum.prompt, contentType: 'instruction', action: 'fill_prompt', desc: '在公式旁补汇总' });
+      pushCmd('col_sum');
+      pushCmd('fix_fx');
+    } else if (shape === 'text_col') {
+      pushCmd('batch_edit');
+      pushCmd('classify');
+    } else if (shape === 'numeric_col' || shape === 'whole_col') {
+      pushCmd('sort_filter');
+      pushCmd('chart');
     } else if (shape === 'data_block' || shape === 'header_with_body') {
-      full.push({ label: '做同款', prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table', action: 'fill_prompt', desc: '结构复用' });
+      pushCmd('sort_filter');
+      pushCmd('chart');
+      if (ctx && ctx.headerLike) pushCmd('clone');
+    } else if (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row') {
+      pushCmd('row_to_col');
+      pushCmd('batch_edit');
     }
     return { lite: lite, full: full, shape: shape };
   }
