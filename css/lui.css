@@ -216,11 +216,11 @@
   padding-left: 36px; box-sizing: border-box;
 }
 .lui-bar-card {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: flex-end; gap: 8px;
   padding: 8px 12px;
   background: var(--kd-color-fill-base);
   border: 1px solid var(--kd-color-line-regular);
-  border-radius: var(--kd-border-radius-circle);
+  border-radius: 24px; /* 多行时不再强行正圆胶囊，避免裁切 */
   box-shadow: var(--kd-box-shadow-large);
 }
 /* 现网 +：附件/云文档入口 */
@@ -255,13 +255,15 @@
 .lui-bar-back:hover { background: var(--kd-color-state-hover); }
 .lui-bar-back svg { display: block; }
 .lui-bar-input {
-  flex: 1; min-width: 0;
+  flex: 1; min-width: 0; min-height: 22px; max-height: 120px;
   border: none; outline: none; background: transparent; font-family: inherit;
   font-size: var(--kd-font-size-base);
-  line-height: var(--kd-font-line-height-base); resize: none;
+  line-height: 1.45; resize: none;
   color: var(--kd-color-text-primary);
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+  overflow-x: hidden;
 }
-.lui-bar-input::placeholder { color: var(--kd-color-text-tertiary); }
+.lui-bar-input::placeholder { color: var(--kd-color-text-tertiary); white-space: nowrap; }
 /* 发送按钮：深色圆形 + 白色纸飞机（同 .ag-send） */
 .lui-bar-send {
   width: 24px; height: 24px; flex-shrink: 0;

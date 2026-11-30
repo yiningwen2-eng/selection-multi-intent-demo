@@ -1554,7 +1554,13 @@
     }
     function fillFromItem(prompt) {
       input.value = prompt || '';
-      sendBtn.disabled = !input.value.trim();
+      if (sendBtn) {
+        var has = !!input.value.trim();
+        sendBtn.disabled = !has;
+        if (has) sendBtn.removeAttribute('hidden');
+        else sendBtn.setAttribute('hidden', '');
+      }
+      autoGrowInput(input);
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
       closeMenu();
@@ -1598,10 +1604,24 @@
     });
   }
 
+  /* 多行时向上长高：卡在推荐行顶不变，整框 top 上移 */
+  function rePinEtBarToChips() {
+    if (!barEl || !lastEntryPos || lastEntryPos.top == null) return;
+    if (!(cur && cur.tab && cur.tab.type === 'et')) return;
+    var chipsRow = barEl.querySelector('.lui-chips-row');
+    if (!chipsRow) return;
+    var top = lastEntryPos.top - chipsRow.offsetTop;
+    if (top < 8) top = 8;
+    barEl.style.top = top + 'px';
+  }
   function autoGrowInput(input) {
-    input.style.height = '22px';
-    input.style.height = Math.min(input.scrollHeight, 88) + 'px';
-    input.style.overflowY = input.scrollHeight > 88 ? 'auto' : 'hidden';
+    if (!input) return;
+    input.style.height = 'auto';
+    var maxH = 120;
+    var next = Math.max(22, Math.min(input.scrollHeight, maxH));
+    input.style.height = next + 'px';
+    input.style.overflowY = input.scrollHeight > maxH ? 'auto' : 'hidden';
+    rePinEtBarToChips();
   }
 
   /* 推荐 chips 全程保留：点击只把提示词带入输入框并标记当前项，不直接发送。
@@ -1621,6 +1641,7 @@
     function afterFill() {
       if (syncSend) syncSend();
       else sendBtn.disabled = !String(input.value || '').trim();
+      autoGrowInput(input);
     }
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
       return '<button type="button" class="lui-chip" data-i="' + i + '"' +
