@@ -13,10 +13,10 @@
 <!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261003">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261130-prd5">
+  <link rel="stylesheet" href="css/lui.css?v=20261130-confirm">
   <style>
     .demo-guide{
-      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:380px;
+      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:400px;
       background:rgba(17,24,39,.94);color:#fff;border-radius:10px;padding:10px 12px;
       font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.2);
@@ -51,19 +51,20 @@
 </head>
 <body>
   <div class="demo-guide" id="demoGuide">
-    <b>选区多意图推荐 · 方案对比</b>
+    <b>选区多意图推荐 · 现行确认路径 = A</b>
     <label>交互方案
       <select id="demoVariant" aria-label="交互方案">
-        <option value="A">A 就绪即出短指令（推荐）</option>
+        <option value="A">A 松手直接短指令（现行）</option>
         <option value="B">B 短指令常驻不收回</option>
-        <option value="C">C 图标待命 · hover 才出</option>
-        <option value="D">D 旧：先 icon 再延展收回</option>
+        <option value="C">C 仅 icon · hover 才出</option>
+        <option value="D">D 旧现网感：先 icon 再延展</option>
       </select>
     </label>
     <div class="var-desc" id="demoVariantDesc"></div>
     <div class="muted" style="margin-top:8px">
-      推荐随选区变：表头行 / 点列头整列 / 点行号整行 / 选「合计」公式格 / 框选明细块，内容不同。<br>
-      点短指令 → 输入框在正上方填入对应要求；「输入」为弱按钮
+      打开「费用台账」样张 → 框选一块数据。<br>
+      A：不先出 icon，直接短指令 → 约 5s 收成 icon → hover 再出；点短指令/「输入」进完整框（级联置入不直发）。<br>
+      换选区看推荐差：表头行 / 列头 / 行号 / 合计公式格 / 空白区 / 明细块
     </div>
   </div>
   <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
@@ -79,7 +80,7 @@
   <div id="modal-root"></div>
 
   <script src="js/icons.js?v=20261003"></script>
-  <script src="js/mock-files.js?v=20261130-prd5"></script>
+  <script src="js/mock-files.js?v=20261130-confirm"></script>
   <script src="js/mock/agent-scripts.js?v=202610"></script>
   <script src="js/mock/lui-scripts.js"></script>
   <script src="ribbons/wps.js"></script>
@@ -88,15 +89,15 @@
   <script src="ribbons/pdf.js"></script>
   <script src="js/agent.js?v=20261003"></script>
   <script src="js/ribbon-ladder.js"></script>
-  <script src="js/editors.js?v=20261130-prd5"></script>
+  <script src="js/editors.js?v=20261130-confirm"></script>
   <script src="js/editor-api.js"></script>
-  <script src="js/lui.js?v=20261130-prd5"></script>
+  <script src="js/lui.js?v=20261130-confirm"></script>
   <script src="js/home.js"></script>
-  <script src="js/app.js?v=20261130-prd5"></script>
+  <script src="js/app.js?v=20261130-confirm"></script>
   <script>
     (function () {
       var DESCS = {
-        A: '框选后直接出短指令（不经 icon）；约 5s 收拢为 icon；此后 hover icon 再出。',
+        A: '确认路径：框选→直接短指令（不先闪 icon）→约5s收成 icon→hover 再出。完整框≈现网（置入不直发+级联）。',
         B: '框选后直接出短指令并常驻，本选区不收回。',
         C: '只出 icon；hover 才展开短指令（唯一先出图标的方案）。',
         D: '对照旧方案：先出 icon 再延展，会闪一下。'
