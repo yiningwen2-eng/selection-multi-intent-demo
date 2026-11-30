@@ -210,7 +210,11 @@
 
 /* ── 单行 LUI 输入框（视觉参照 agent.css .ag-input-card，单行胶囊形态） ── */
 .lui-bar { position: fixed; z-index: var(--kd-z-index-popover); width: 520px; max-width: calc(100vw - 16px); box-sizing: border-box; }
-.lui-bar-et-entry .lui-chips-row { width: 100%; justify-content: space-between; }
+/* S2 推荐与 S1 同形态；左侧留 logo 槽，chip 与 S1 水平对齐 */
+.lui-bar-et-entry .lui-chips-row {
+  width: 100%; justify-content: flex-start;
+  padding-left: 36px; box-sizing: border-box;
+}
 .lui-bar-card {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 12px;
@@ -270,38 +274,29 @@
 .lui-bar-send svg { display: block; }
 .lui-bar-send:disabled { opacity: var(--kd-opacity-disabled); cursor: default; }
 
-/* 推荐 chips：最多 3 个，单行展示；设置固定在最右侧 */
+/* 推荐 chips：与 S1 .lui-lite-item.is-short 同文案、同配色 */
 .lui-chips-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 8px; }
 .lui-chips { position: relative; display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .lui-chip-list { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .lui-chip {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 10px 0 6px; cursor: pointer; user-select: none;
-  border: none; font-family: inherit; white-space: nowrap;
-  font-size: 12px; line-height: 1;
+  height: 28px; padding: 0 12px; cursor: pointer; user-select: none;
+  border: none; font-family: "PingFang SC","Microsoft YaHei",sans-serif; white-space: nowrap;
+  font-size: 12px; line-height: 1; font-weight: 500; letter-spacing: .02em;
   color: #1a1d23;
   background: #f7f8fa;
-  border-radius: var(--kd-border-radius-circle);
-  box-shadow: var(--kd-box-shadow-small);
-  max-width: 200px;
+  border-radius: 999px;
+  box-shadow: none;
+  max-width: none;
 }
-.lui-chip:hover, .lui-chip.is-open {
-  color: #1a1d23;
-  background: #edf4ff;
-}
+.lui-chip[data-type="instruction"] { color: #1e3a5f; background: #eef3fb; }
+.lui-chip[data-type="style"],
+.lui-chip[data-type="format"] { color: #9a3412; background: #fff1e8; }
+.lui-chip[data-type="create_table"],
+.lui-chip[data-type="fill"] { color: #6b3fa0; background: #f3eefe; }
+.lui-chip[data-type="template"] { color: #0f766e; background: #e6f7f4; }
+.lui-chip:hover, .lui-chip.is-open { filter: brightness(.97); }
 .lui-chip-label { overflow: hidden; text-overflow: ellipsis; }
-.lui-chip-tag {
-  flex-shrink: 0; display: inline-flex; align-items: center;
-  padding: 0 6px; height: 18px; border-radius: 9px;
-  font-size: 10px; font-style: normal; line-height: 18px;
-  color: #1e5fc7; background: #edf4ff;
-}
-.lui-chip[data-type="create_table"] .lui-chip-tag,
-.lui-chip[data-type="fill"] .lui-chip-tag { color: #6b3fa0; background: #f3eefe; }
-.lui-chip[data-type="template"] .lui-chip-tag { color: #0f766e; background: #e6f7f4; }
-.lui-chip[data-type="style"] .lui-chip-tag,
-.lui-chip[data-type="format"] .lui-chip-tag { color: #9a3412; background: #fff1e8; }
-.lui-chip[data-type="instruction"] .lui-chip-tag { color: #4b5563; background: #f3f4f6; }
 
 /* icon 延展态：轻量推荐长条（与角标互斥，无输入框）
    宽度随内容；锚在选区右下角外侧，禁止写死 520 把条甩到屏幕左侧 */

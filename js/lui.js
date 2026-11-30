@@ -394,21 +394,40 @@
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
     var lite = shortCmds(liteIdsForShape(shape, ctx));
-    /* S2：现网几何级联为主；条件升权项插在空/表头等场景 */
-    var full = geomCascadeChips(shape, ctx).map(function (c) {
+    /* S1 / hover / S2 一级 chip 同一套短标题；级联文案仍可从现网池按标题挂上 */
+    var cascadeByLabel = {};
+    geomCascadeChips(shape, ctx).forEach(function (c) {
+      if (c && c.label) cascadeByLabel[c.label] = c;
+    });
+    var full = lite.map(function (c) {
+      var title = c.title || c.label || '';
+      var hit = cascadeByLabel[title];
       return {
-        label: c.label,
-        prompt: c.prompt,
+        label: title,
+        prompt: c.prompt || title,
         contentType: c.contentType || 'instruction',
         action: 'fill_prompt',
-        desc: c.prompt,
-        subs: c.subs || null
+        desc: c.prompt || title,
+        subs: hit && hit.subs ? hit.subs : null
       };
     });
     return { lite: lite, full: full, shape: shape };
   }
 
   function chipsForContext(ctx) {
+    /* 与 S1/hover 同文案：优先本选区已展示过的 lastLitePool */
+    if (cur.tab.type === 'et' && ctx && ctx.type === 'cells' && lastLitePool && lastLitePool.length) {
+      return lastLitePool.map(function (c) {
+        return {
+          label: c.title || c.label || '',
+          prompt: c.prompt || c.title || c.label || '',
+          contentType: c.contentType || 'instruction',
+          action: 'fill_prompt',
+          desc: c.prompt || '',
+          subs: null
+        };
+      });
+    }
     return recPoolForContext(ctx).full;
   }
 
@@ -908,7 +927,7 @@
     if (!pool.length) return;
     lastLitePool = pool.slice();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
-    var useShort = demoVariant() !== 'D';
+    /* S1/hover 与 S2 同形态：短标题 + 类型色，无分类字 */
     liteRecEl = el(
       '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区快捷指令">' +
         '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入框">' +
@@ -918,14 +937,8 @@
           pool.map(function (it, i) {
             var title = it.title || it.label || '';
             var tip = it.prompt || title;
-            if (useShort) {
-              return '<button type="button" class="lui-lite-item is-short" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(tip) + '">' +
-                '<span class="lui-lite-label">' + esc(title) + '</span>' +
-              '</button>';
-            }
-            return '<button type="button" class="lui-lite-item" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(title) + '">' +
-              '<span class="lui-lite-type">' + esc(contentTypeTag(it.contentType) || it.short || '') + '</span>' +
-              '<span class="lui-lite-label">' + esc(it.label) + '</span>' +
+            return '<button type="button" class="lui-lite-item is-short" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(tip) + '">' +
+              '<span class="lui-lite-label">' + esc(title) + '</span>' +
             '</button>';
           }).join('') +
         '</div>' +
