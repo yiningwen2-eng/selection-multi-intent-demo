@@ -427,53 +427,57 @@ button.lui-lite-expand:hover,
 }
 .lui-frequent-more:hover { background: #eff6ff; }
 
+/* 更多指令 = 一级「常用指令」的二级紧凑面板，高度随内容、有上限 */
 .lui-cmd-manage { position: fixed; inset: 0; z-index: 10080; }
-.lui-cmd-manage-mask { position: absolute; inset: 0; background: rgba(15, 23, 42, .28); }
+.lui-cmd-manage-mask { position: absolute; inset: 0; background: rgba(15, 23, 42, .2); }
 .lui-cmd-manage-panel {
-  position: absolute; right: 24px; top: 72px; bottom: 72px; width: min(360px, calc(100vw - 32px));
+  position: absolute; width: 320px; max-height: min(420px, 62vh);
   display: flex; flex-direction: column;
   background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
-  box-shadow: 0 16px 48px rgba(15, 23, 42, .18); overflow: hidden;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .16); overflow: hidden;
 }
 .lui-cmd-manage-hd {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 16px 8px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 4px;
+  padding: 10px 10px 6px; flex-shrink: 0;
 }
-.lui-cmd-manage-title { font-size: 16px; font-weight: 600; color: #111827; }
-.lui-cmd-manage-count { margin-left: 6px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+.lui-cmd-back {
+  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
+}
+.lui-cmd-back:hover { background: #f3f4f6; color: #111; }
+.lui-cmd-manage-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: #111827; }
+.lui-cmd-manage-count { margin-left: 4px; font-size: 12px; font-weight: 400; color: #9ca3af; }
 .lui-cmd-manage-x {
   width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
-  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer;
+  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
 }
 .lui-cmd-manage-x:hover { background: #f3f4f6; color: #111; }
-.lui-cmd-search-wrap { padding: 0 16px 10px; flex-shrink: 0; }
+.lui-cmd-search-wrap { padding: 0 12px 6px; flex-shrink: 0; }
 .lui-cmd-search {
-  width: 100%; height: 36px; padding: 0 12px; border: 1px solid #e5e7eb; border-radius: 999px;
+  width: 100%; height: 32px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px;
   font-size: 13px; box-sizing: border-box; outline: none;
 }
 .lui-cmd-search:focus { border-color: #93c5fd; }
-.lui-cmd-manage-body { flex: 1; overflow: auto; padding: 0 8px 16px; }
-.lui-cmd-sec-hd {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 8px 6px; font-size: 12px; color: #9ca3af;
-}
-.lui-cmd-add-btn {
-  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
-  font-size: 18px; line-height: 1; color: #6b7280; cursor: pointer;
-}
-.lui-cmd-add-btn:hover { background: #f3f4f6; color: #111; }
-.lui-cmd-add-row {
-  display: flex; gap: 6px; padding: 0 8px 8px; align-items: center;
+.lui-cmd-add-bar {
+  display: flex; gap: 6px; padding: 0 12px 6px; align-items: center; flex-shrink: 0;
 }
 .lui-cmd-add-input {
-  flex: 1; height: 32px; padding: 0 10px; border: 1px solid #93c5fd; border-radius: 8px;
-  font-size: 13px; outline: none;
+  flex: 1; height: 32px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px;
+  font-size: 13px; outline: none; min-width: 0;
 }
+.lui-cmd-add-input:focus { border-color: #93c5fd; }
 .lui-cmd-add-ok {
-  height: 32px; padding: 0 10px; border: 0; border-radius: 8px;
+  height: 32px; padding: 0 10px; border: 0; border-radius: 8px; flex-shrink: 0;
   background: #2563eb; color: #fff; font-size: 12px; cursor: pointer;
 }
-.lui-cmd-empty { padding: 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
+.lui-cmd-tip {
+  padding: 0 12px 6px; font-size: 11px; color: #9ca3af; line-height: 1.35; flex-shrink: 0;
+}
+.lui-cmd-manage-body {
+  flex: 1 1 auto; overflow: auto; padding: 0 6px 10px; min-height: 0;
+  max-height: 260px;
+}
+.lui-cmd-empty { padding: 10px 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
 .lui-cmd-row {
   display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 8px;
 }

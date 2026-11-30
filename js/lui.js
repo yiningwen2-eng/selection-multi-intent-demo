@@ -1652,72 +1652,60 @@
     return html;
   }
 
-  function openCmdManage(onAdopt) {
+  function openCmdManage(onAdopt, anchorEl) {
     closeCmdManage();
     var q = '';
     cmdManageEl = el(
-      '<div class="lui-cmd-manage" role="dialog" aria-label="常用指令管理">' +
+      '<div class="lui-cmd-manage" role="dialog" aria-label="更多指令">' +
         '<div class="lui-cmd-manage-mask" data-close></div>' +
         '<div class="lui-cmd-manage-panel">' +
           '<div class="lui-cmd-manage-hd">' +
-            '<div class="lui-cmd-manage-title">常用指令 <span class="lui-cmd-manage-count"></span></div>' +
+            '<button type="button" class="lui-cmd-back" data-close title="返回">‹</button>' +
+            '<div class="lui-cmd-manage-title">更多指令 <span class="lui-cmd-manage-count"></span></div>' +
             '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
           '</div>' +
           '<div class="lui-cmd-search-wrap">' +
             '<input class="lui-cmd-search" type="search" placeholder="搜索指令" />' +
           '</div>' +
+          '<div class="lui-cmd-add-bar">' +
+            '<input class="lui-cmd-add-input" placeholder="输入要添加的指令" />' +
+            '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
+          '</div>' +
+          '<div class="lui-cmd-tip">☆ 置顶最多 ' + PIN_MAX + ' 条，出现在「常用指令」一级面板</div>' +
           '<div class="lui-cmd-manage-body"></div>' +
         '</div>' +
       '</div>');
     document.body.appendChild(cmdManageEl);
+    placeCmdManagePanel(anchorEl);
 
     var body = cmdManageEl.querySelector('.lui-cmd-manage-body');
     var countEl = cmdManageEl.querySelector('.lui-cmd-manage-count');
     var search = cmdManageEl.querySelector('.lui-cmd-search');
+    var addInputFixed = cmdManageEl.querySelector('.lui-cmd-add-bar .lui-cmd-add-input');
+    var addOkFixed = cmdManageEl.querySelector('[data-add-ok]');
 
     function paint() {
       var all = listAllCmds(q);
-      var pinned = all.filter(function (x) { return x.pinned; }).slice(0, PIN_MAX);
-      var rest = all.filter(function (x) { return !x.pinned; });
       countEl.textContent = '共' + loadCmdStore().items.length + '条';
       var html = '';
-      html += '<div class="lui-cmd-sec-hd">已置顶指令</div>';
-      if (!pinned.length) {
-        html += '<div class="lui-cmd-empty">最多置顶 ' + PIN_MAX + ' 条；置顶后出现在「常用指令」轻量面板</div>';
+      if (!all.length) {
+        html = '<div class="lui-cmd-empty">暂无指令。上方可添加，或从侧栏收藏</div>';
       } else {
-        pinned.forEach(function (it) {
-          html += cmdRowHtml(it, true);
-        });
+        all.forEach(function (it) { html += cmdRowHtml(it); });
       }
-      html += '<div class="lui-cmd-sec-hd">' +
-        '<span>更多指令</span>' +
-        '<button type="button" class="lui-cmd-add-btn" data-add title="添加指令">+</button>' +
-        '</div>';
-      html += '<div class="lui-cmd-add-row" hidden>' +
-        '<input class="lui-cmd-add-input" placeholder="输入你想添加的指令内容" />' +
-        '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
-        '</div>';
-      if (!rest.length && !pinned.length && !q) {
-        html += '<div class="lui-cmd-empty">侧栏收藏或点 + 添加自定义指令</div>';
-      }
-      rest.forEach(function (it) {
-        html += cmdRowHtml(it, false);
-      });
       body.innerHTML = html;
       bindBody();
     }
 
-    function cmdRowHtml(it, inPinned) {
+    function cmdRowHtml(it) {
       var tag = it.source === 'custom' ? '<span class="lui-cmd-tag">自定义</span>' : '';
       return '<div class="lui-cmd-row" data-id="' + esc(it.id) + '">' +
         '<button type="button" class="lui-cmd-row-main" data-adopt title="' + esc(it.prompt) + '">' +
           '<span class="lui-cmd-row-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' + tag +
         '</button>' +
         '<div class="lui-cmd-row-acts">' +
-          (it.source === 'custom' || it.source === 'favorite'
-            ? '<button type="button" class="lui-cmd-ico" data-edit title="编辑">✎</button>' +
-              '<button type="button" class="lui-cmd-ico" data-del title="删除">🗑</button>'
-            : '') +
+          '<button type="button" class="lui-cmd-ico" data-edit title="编辑">✎</button>' +
+          '<button type="button" class="lui-cmd-ico" data-del title="删除">🗑</button>' +
           '<button type="button" class="lui-cmd-ico' + (it.pinned ? ' is-on' : '') + '" data-pin title="' +
             (it.pinned ? '取消置顶' : '置顶（最多' + PIN_MAX + '条）') + '">' + (it.pinned ? '★' : '☆') + '</button>' +
         '</div>' +
@@ -1725,25 +1713,7 @@
     }
 
     function bindBody() {
-      var addRow = body.querySelector('.lui-cmd-add-row');
-      var addBtn = body.querySelector('[data-add]');
-      if (addBtn) addBtn.addEventListener('click', function () {
-        if (!addRow) return;
-        addRow.hidden = !addRow.hidden;
-        if (!addRow.hidden) {
-          var inp = addRow.querySelector('.lui-cmd-add-input');
-          if (inp) { inp.value = ''; inp.focus(); }
-        }
-      });
-      var addOk = body.querySelector('[data-add-ok]');
-      if (addOk) addOk.addEventListener('click', function () {
-        var inp = body.querySelector('.lui-cmd-add-input');
-        if (!inp) return;
-        if (addCustomCmd(inp.value)) {
-          toastLite('已添加');
-          paint();
-        }
-      });
+      /* add 固定在面板头部，不在 body 内 */
       Array.prototype.forEach.call(body.querySelectorAll('[data-adopt]'), function (btn) {
         btn.addEventListener('click', function () {
           var row = btn.closest('.lui-cmd-row');
@@ -1803,6 +1773,20 @@
       });
     }
 
+    if (addOkFixed) addOkFixed.addEventListener('click', function () {
+      if (!addInputFixed) return;
+      if (addCustomCmd(addInputFixed.value)) {
+        addInputFixed.value = '';
+        toastLite('已添加');
+        paint();
+      }
+    });
+    if (addInputFixed) addInputFixed.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (addOkFixed) addOkFixed.click();
+      }
+    });
     search.addEventListener('input', function () {
       q = search.value || '';
       paint();
@@ -1811,6 +1795,28 @@
       x.addEventListener('click', closeCmdManage);
     });
     paint();
+  }
+
+  function placeCmdManagePanel(anchorEl) {
+    if (!cmdManageEl) return;
+    var panel = cmdManageEl.querySelector('.lui-cmd-manage-panel');
+    if (!panel) return;
+    var w = 320;
+    var maxH = Math.min(420, Math.floor(window.innerHeight * 0.62));
+    panel.style.width = w + 'px';
+    panel.style.maxHeight = maxH + 'px';
+    var left = Math.max(12, (window.innerWidth - w) / 2);
+    var top = Math.max(24, (window.innerHeight - maxH) / 2);
+    if (anchorEl && anchorEl.getBoundingClientRect) {
+      var r = anchorEl.getBoundingClientRect();
+      left = Math.min(Math.max(12, r.right - w), window.innerWidth - w - 12);
+      top = Math.min(Math.max(12, r.bottom + 8), window.innerHeight - Math.min(maxH, 280) - 12);
+      if (top + 200 > window.innerHeight) top = Math.max(12, r.top - maxH - 8);
+    }
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
   }
 
   function wireFrequentMenu(root, input, sendBtn) {
@@ -1853,7 +1859,7 @@
       if (more) more.addEventListener('click', function (e) {
         e.stopPropagation();
         closeMenu();
-        openCmdManage(fillFromItem);
+        openCmdManage(fillFromItem, wrap);
       });
     }
     function openMenu() {
