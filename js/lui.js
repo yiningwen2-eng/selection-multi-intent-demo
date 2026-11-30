@@ -785,12 +785,6 @@
     }
     if (barEl) placeEtBar(ctx);
   }
-  /* S1 展开：对话气泡图标，无「输入」文案 */
-  function inputGlyph() {
-    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-      '<path d="M3.2 3.2h9.6c.77 0 1.4.63 1.4 1.4v5.2c0 .77-.63 1.4-1.4 1.4H7.1L4.2 13.5V11.2H3.2c-.77 0-1.4-.63-1.4-1.4V4.6c0-.77.63-1.4 1.4-1.4z" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/>' +
-      '</svg>';
-  }
   function scheduleDwellLite(tab) {
     clearDwellTimer();
     clearLiteHold();
@@ -910,7 +904,7 @@
     var useShort = demoVariant() !== 'D';
     liteRecEl = el(
       '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区快捷指令">' +
-        '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入">' +
+        '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入框">' +
           icon('lingxi_logo_m', 16) +
         '</button>' +
         '<div class="lui-lite-rec-items">' +
@@ -928,7 +922,6 @@
             '</button>';
           }).join('') +
         '</div>' +
-        '<button type="button" class="lui-lite-expand" title="打开输入框" aria-label="打开输入框">' + inputGlyph() + '</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
     /* 关键：logo 落在选区右下角外侧（图1），条随内容宽，不强制 520 */
@@ -953,7 +946,6 @@
       if (pre) adoptRecItem(ctx, pre, true);
       else openBar(ctx, '');
     }
-    liteRecEl.querySelector('.lui-lite-expand').addEventListener('click', function () { goFull(null); });
     liteRecEl.querySelector('.lui-lite-logo').addEventListener('click', function () { goFull(null); });
     Array.prototype.forEach.call(liteRecEl.querySelectorAll('.lui-lite-item'), function (btn) {
       btn.addEventListener('click', function () {
@@ -1473,7 +1465,7 @@
     var store = loadFrequentStore();
     var html = '<div class="lui-frequent-sec">我的常用</div>';
     if (!store.fav.length) {
-      html += '<div class="lui-frequent-empty">发送到侧栏后，可在对话气泡旁收藏；收藏与当前选区无关，跨表可复用</div>';
+      html += '<div class="lui-frequent-empty">发送到侧栏后，可在对话气泡旁收藏</div>';
     } else {
       store.fav.forEach(function (it, idx) {
         html += '<button type="button" class="lui-frequent-item" data-i="' + idx + '" title="' + esc(it.prompt) + '">' +
@@ -1482,7 +1474,6 @@
           '</button>';
       });
     }
-    html += '<div class="lui-frequent-foot">常用=我收藏的指令 · 下方=当前选区建议</div>';
     return html;
   }
   function wireFrequentMenu(root, input, sendBtn) {
