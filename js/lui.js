@@ -1357,8 +1357,8 @@
     var showFrequent = cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
     var frequentBtn = showFrequent
       ? '<div class="lui-bar-frequent-wrap">' +
-          '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="我收藏的常用指令">' +
-            '常用' + icon('arrow_down_s', 12) +
+          '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="常用指令">' +
+            '常用指令' + icon('arrow_down_s', 12) +
           '</button>' +
           '<div class="lui-frequent-menu" role="menu" hidden></div>' +
         '</div>'
@@ -1462,81 +1462,357 @@
     });
   }
 
-  /* ── 常用 = 用户收藏（单列表）──
-     写：侧栏用户气泡「收藏到常用」（LUI.toggleFavorite）
-     读：S2「常用 ▾」置入不直发
-     不做：最近使用自动记入；推荐 chip 旁 ★ */
-  var FREQ_STORE_KEY = 'lui_et_frequent_v2';
-  function loadFrequentStore() {
-    try {
-      var raw = localStorage.getItem(FREQ_STORE_KEY);
-      var o = raw ? JSON.parse(raw) : null;
-      if (!o || typeof o !== 'object') {
-        /* 迁移旧 v1：只保留 fav，丢弃 recent */
-        try {
-          var old = JSON.parse(localStorage.getItem('lui_et_frequent_v1') || 'null');
-          if (old && Array.isArray(old.fav) && old.fav.length) {
-            var migrated = { fav: old.fav.slice(0, 8) };
-            saveFrequentStore(migrated);
-            return migrated;
-          }
-        } catch (e2) {}
-        return { fav: [] };
-      }
-      return { fav: Array.isArray(o.fav) ? o.fav : [] };
-    } catch (e) { return { fav: [] }; }
-  }
-  function saveFrequentStore(store) {
-    try { localStorage.setItem(FREQ_STORE_KEY, JSON.stringify({ fav: (store && store.fav) || [] })); } catch (e) {}
+  /* ── 常用指令：置顶轻量面板 + 管理面板 ──
+     轻量：只出已置顶（≤4），点置入不直发；「更多指令」进管理
+     管理：搜 / 增 / 改 / 删 / 置顶；侧栏收藏入库默认不置顶 */
+  var FREQ_STORE_KEY = 'lui_et_cmds_v3';
+  var PIN_MAX = 4;
+  var cmdManageEl = null;
+
+  function newCmdId() {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
   function shortLabelFromPrompt(p) {
     var t = String(p || '').replace(/\s+/g, ' ').trim();
     if (t.length <= 18) return t;
     return t.slice(0, 18) + '…';
   }
-  function isFavorited(prompt) {
+  function normalizeCmdItem(it) {
+    if (!it || typeof it !== 'object') return null;
+    var prompt = String(it.prompt || '').trim();
+    if (!prompt) return null;
+    return {
+      id: it.id || newCmdId(),
+      prompt: prompt,
+      label: it.label || shortLabelFromPrompt(prompt),
+      source: it.source === 'custom' ? 'custom' : 'favorite',
+      pinned: !!it.pinned,
+      pinnedAt: it.pinnedAt || 0,
+      ts: it.ts || Date.now()
+    };
+  }
+  function loadCmdStore() {
+    try {
+      var raw = localStorage.getItem(FREQ_STORE_KEY);
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && Array.isArray(o.items)) {
+        return { items: o.items.map(normalizeCmdItem).filter(Boolean) };
+      }
+      /* 迁移 v2 fav → items（不置顶） */
+      try {
+        var old2 = JSON.parse(localStorage.getItem('lui_et_frequent_v2') || 'null');
+        if (old2 && Array.isArray(old2.fav) && old2.fav.length) {
+          var items = old2.fav.map(function (f) {
+            return normalizeCmdItem({
+              prompt: f.prompt, label: f.label, source: 'favorite', pinned: false, ts: f.ts
+            });
+          }).filter(Boolean);
+          var store = { items: items };
+          saveCmdStore(store);
+          return store;
+        }
+      } catch (e2) {}
+      return { items: [] };
+    } catch (e) { return { items: [] }; }
+  }
+  function saveCmdStore(store) {
+    try {
+      localStorage.setItem(FREQ_STORE_KEY, JSON.stringify({ items: (store && store.items) || [] }));
+    } catch (e) {}
+  }
+  function listPinnedCmds() {
+    return loadCmdStore().items
+      .filter(function (x) { return x.pinned; })
+      .sort(function (a, b) { return (b.pinnedAt || 0) - (a.pinnedAt || 0); })
+      .slice(0, PIN_MAX);
+  }
+  function listAllCmds(q) {
+    var qq = String(q || '').trim().toLowerCase();
+    return loadCmdStore().items
+      .filter(function (x) {
+        if (!qq) return true;
+        return (x.label + ' ' + x.prompt).toLowerCase().indexOf(qq) >= 0;
+      })
+      .sort(function (a, b) {
+        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        if (a.pinned && b.pinned) return (b.pinnedAt || 0) - (a.pinnedAt || 0);
+        return (b.ts || 0) - (a.ts || 0);
+      });
+  }
+  function findCmdByPrompt(prompt) {
     var text = String(prompt || '').trim();
-    return loadFrequentStore().fav.some(function (x) { return x.prompt === text; });
+    var items = loadCmdStore().items;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].prompt === text) return items[i];
+    }
+    return null;
+  }
+  function isFavorited(prompt) {
+    return !!findCmdByPrompt(prompt);
   }
   function toggleFavorite(prompt, label) {
     var text = String(prompt || '').trim();
     if (!text) return false;
-    var store = loadFrequentStore();
+    var store = loadCmdStore();
     var i, hit = -1;
-    for (i = 0; i < store.fav.length; i++) {
-      if (store.fav[i].prompt === text) { hit = i; break; }
+    for (i = 0; i < store.items.length; i++) {
+      if (store.items[i].prompt === text) { hit = i; break; }
     }
     if (hit >= 0) {
-      store.fav.splice(hit, 1);
-      saveFrequentStore(store);
+      store.items.splice(hit, 1);
+      saveCmdStore(store);
       return false;
     }
-    store.fav.unshift({
+    store.items.unshift(normalizeCmdItem({
       prompt: text,
       label: label || shortLabelFromPrompt(text),
+      source: 'favorite',
+      pinned: false,
+      ts: Date.now()
+    }));
+    saveCmdStore(store);
+    return true;
+  }
+  function addCustomCmd(prompt) {
+    var text = String(prompt || '').trim();
+    if (!text) return null;
+    var exist = findCmdByPrompt(text);
+    if (exist) return exist;
+    var store = loadCmdStore();
+    var row = normalizeCmdItem({
+      prompt: text,
+      label: shortLabelFromPrompt(text),
+      source: 'custom',
+      pinned: false,
       ts: Date.now()
     });
-    store.fav = store.fav.slice(0, 8);
-    saveFrequentStore(store);
+    store.items.unshift(row);
+    saveCmdStore(store);
+    return row;
+  }
+  function updateCmd(id, prompt) {
+    var text = String(prompt || '').trim();
+    if (!text) return false;
+    var store = loadCmdStore();
+    for (var i = 0; i < store.items.length; i++) {
+      if (store.items[i].id === id) {
+        store.items[i].prompt = text;
+        store.items[i].label = shortLabelFromPrompt(text);
+        store.items[i].source = 'custom';
+        store.items[i].ts = Date.now();
+        saveCmdStore(store);
+        return true;
+      }
+    }
+    return false;
+  }
+  function removeCmd(id) {
+    var store = loadCmdStore();
+    var next = store.items.filter(function (x) { return x.id !== id; });
+    if (next.length === store.items.length) return false;
+    saveCmdStore({ items: next });
     return true;
+  }
+  function setCmdPinned(id, pinned) {
+    var store = loadCmdStore();
+    var pinnedCount = store.items.filter(function (x) { return x.pinned; }).length;
+    for (var i = 0; i < store.items.length; i++) {
+      if (store.items[i].id !== id) continue;
+      if (pinned && !store.items[i].pinned && pinnedCount >= PIN_MAX) {
+        toastLite('最多可置顶 ' + PIN_MAX + ' 条指令');
+        return false;
+      }
+      store.items[i].pinned = !!pinned;
+      store.items[i].pinnedAt = pinned ? Date.now() : 0;
+      saveCmdStore(store);
+      return true;
+    }
+    return false;
   }
   LUI.isFavorited = isFavorited;
   LUI.toggleFavorite = toggleFavorite;
-  function renderFrequentMenuHtml() {
-    var store = loadFrequentStore();
-    var html = '<div class="lui-frequent-sec">我的常用</div>';
-    if (!store.fav.length) {
-      html += '<div class="lui-frequent-empty">发送到侧栏后，可在对话气泡旁收藏</div>';
+
+  function closeCmdManage() {
+    if (cmdManageEl) { cmdManageEl.remove(); cmdManageEl = null; }
+  }
+
+  function renderLiteCmdMenuHtml() {
+    var pinned = listPinnedCmds();
+    var html = '<div class="lui-frequent-sec">置顶指令</div>';
+    if (!pinned.length) {
+      html += '<div class="lui-frequent-empty">暂无置顶。可在「更多指令」里添加并置顶</div>';
     } else {
-      store.fav.forEach(function (it, idx) {
-        html += '<button type="button" class="lui-frequent-item" data-i="' + idx + '" title="' + esc(it.prompt) + '">' +
+      pinned.forEach(function (it) {
+        html += '<button type="button" class="lui-frequent-item" data-cmd-id="' + esc(it.id) + '" title="' + esc(it.prompt) + '">' +
           '<span class="lui-frequent-item-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' +
-          '<span class="lui-frequent-unfav" data-unfav="' + idx + '" title="取消收藏">×</span>' +
           '</button>';
       });
     }
+    html += '<button type="button" class="lui-frequent-more" data-open-manage>更多指令</button>';
     return html;
   }
+
+  function openCmdManage(onAdopt) {
+    closeCmdManage();
+    var q = '';
+    cmdManageEl = el(
+      '<div class="lui-cmd-manage" role="dialog" aria-label="常用指令管理">' +
+        '<div class="lui-cmd-manage-mask" data-close></div>' +
+        '<div class="lui-cmd-manage-panel">' +
+          '<div class="lui-cmd-manage-hd">' +
+            '<div class="lui-cmd-manage-title">常用指令 <span class="lui-cmd-manage-count"></span></div>' +
+            '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
+          '</div>' +
+          '<div class="lui-cmd-search-wrap">' +
+            '<input class="lui-cmd-search" type="search" placeholder="搜索指令" />' +
+          '</div>' +
+          '<div class="lui-cmd-manage-body"></div>' +
+        '</div>' +
+      '</div>');
+    document.body.appendChild(cmdManageEl);
+
+    var body = cmdManageEl.querySelector('.lui-cmd-manage-body');
+    var countEl = cmdManageEl.querySelector('.lui-cmd-manage-count');
+    var search = cmdManageEl.querySelector('.lui-cmd-search');
+
+    function paint() {
+      var all = listAllCmds(q);
+      var pinned = all.filter(function (x) { return x.pinned; }).slice(0, PIN_MAX);
+      var rest = all.filter(function (x) { return !x.pinned; });
+      countEl.textContent = '共' + loadCmdStore().items.length + '条';
+      var html = '';
+      html += '<div class="lui-cmd-sec-hd">已置顶指令</div>';
+      if (!pinned.length) {
+        html += '<div class="lui-cmd-empty">最多置顶 ' + PIN_MAX + ' 条；置顶后出现在「常用指令」轻量面板</div>';
+      } else {
+        pinned.forEach(function (it) {
+          html += cmdRowHtml(it, true);
+        });
+      }
+      html += '<div class="lui-cmd-sec-hd">' +
+        '<span>更多指令</span>' +
+        '<button type="button" class="lui-cmd-add-btn" data-add title="添加指令">+</button>' +
+        '</div>';
+      html += '<div class="lui-cmd-add-row" hidden>' +
+        '<input class="lui-cmd-add-input" placeholder="输入你想添加的指令内容" />' +
+        '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
+        '</div>';
+      if (!rest.length && !pinned.length && !q) {
+        html += '<div class="lui-cmd-empty">侧栏收藏或点 + 添加自定义指令</div>';
+      }
+      rest.forEach(function (it) {
+        html += cmdRowHtml(it, false);
+      });
+      body.innerHTML = html;
+      bindBody();
+    }
+
+    function cmdRowHtml(it, inPinned) {
+      var tag = it.source === 'custom' ? '<span class="lui-cmd-tag">自定义</span>' : '';
+      return '<div class="lui-cmd-row" data-id="' + esc(it.id) + '">' +
+        '<button type="button" class="lui-cmd-row-main" data-adopt title="' + esc(it.prompt) + '">' +
+          '<span class="lui-cmd-row-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' + tag +
+        '</button>' +
+        '<div class="lui-cmd-row-acts">' +
+          (it.source === 'custom' || it.source === 'favorite'
+            ? '<button type="button" class="lui-cmd-ico" data-edit title="编辑">✎</button>' +
+              '<button type="button" class="lui-cmd-ico" data-del title="删除">🗑</button>'
+            : '') +
+          '<button type="button" class="lui-cmd-ico' + (it.pinned ? ' is-on' : '') + '" data-pin title="' +
+            (it.pinned ? '取消置顶' : '置顶（最多' + PIN_MAX + '条）') + '">' + (it.pinned ? '★' : '☆') + '</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function bindBody() {
+      var addRow = body.querySelector('.lui-cmd-add-row');
+      var addBtn = body.querySelector('[data-add]');
+      if (addBtn) addBtn.addEventListener('click', function () {
+        if (!addRow) return;
+        addRow.hidden = !addRow.hidden;
+        if (!addRow.hidden) {
+          var inp = addRow.querySelector('.lui-cmd-add-input');
+          if (inp) { inp.value = ''; inp.focus(); }
+        }
+      });
+      var addOk = body.querySelector('[data-add-ok]');
+      if (addOk) addOk.addEventListener('click', function () {
+        var inp = body.querySelector('.lui-cmd-add-input');
+        if (!inp) return;
+        if (addCustomCmd(inp.value)) {
+          toastLite('已添加');
+          paint();
+        }
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-adopt]'), function (btn) {
+        btn.addEventListener('click', function () {
+          var row = btn.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].id === id) {
+              if (onAdopt) onAdopt(items[i].prompt);
+              closeCmdManage();
+              return;
+            }
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-pin]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = btn.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].id === id) {
+              setCmdPinned(id, !items[i].pinned);
+              paint();
+              return;
+            }
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = btn.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          if (id && removeCmd(id)) {
+            toastLite('已删除');
+            paint();
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = btn.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          var curItem = null;
+          for (var i = 0; i < items.length; i++) if (items[i].id === id) curItem = items[i];
+          if (!curItem) return;
+          var next = window.prompt('编辑指令内容', curItem.prompt);
+          if (next == null) return;
+          if (updateCmd(id, next)) {
+            toastLite('已保存');
+            paint();
+          }
+        });
+      });
+    }
+
+    search.addEventListener('input', function () {
+      q = search.value || '';
+      paint();
+    });
+    Array.prototype.forEach.call(cmdManageEl.querySelectorAll('[data-close]'), function (x) {
+      x.addEventListener('click', closeCmdManage);
+    });
+    paint();
+  }
+
   function wireFrequentMenu(root, input, sendBtn) {
     var wrap = root.querySelector('.lui-bar-frequent-wrap');
     if (!wrap) return;
@@ -1561,29 +1837,27 @@
       closeMenu();
     }
     function bindMenuItems() {
-      Array.prototype.forEach.call(menu.querySelectorAll('.lui-frequent-item'), function (item) {
-        item.addEventListener('click', function (e) {
-          if (e.target && e.target.getAttribute('data-unfav') != null) return;
-          var row = loadFrequentStore().fav[+item.getAttribute('data-i')];
-          if (row) fillFromItem(row.prompt);
-        });
-      });
-      Array.prototype.forEach.call(menu.querySelectorAll('[data-unfav]'), function (x) {
-        x.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var store = loadFrequentStore();
-          var i = +x.getAttribute('data-unfav');
-          if (store.fav[i]) {
-            store.fav.splice(i, 1);
-            saveFrequentStore(store);
-            menu.innerHTML = renderFrequentMenuHtml();
-            bindMenuItems();
+      Array.prototype.forEach.call(menu.querySelectorAll('[data-cmd-id]'), function (item) {
+        item.addEventListener('click', function () {
+          var id = item.getAttribute('data-cmd-id');
+          var pinned = listPinnedCmds();
+          for (var i = 0; i < pinned.length; i++) {
+            if (pinned[i].id === id) {
+              fillFromItem(pinned[i].prompt);
+              return;
+            }
           }
         });
       });
+      var more = menu.querySelector('[data-open-manage]');
+      if (more) more.addEventListener('click', function (e) {
+        e.stopPropagation();
+        closeMenu();
+        openCmdManage(fillFromItem);
+      });
     }
     function openMenu() {
-      menu.innerHTML = renderFrequentMenuHtml();
+      menu.innerHTML = renderLiteCmdMenuHtml();
       menu.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
       wrap.classList.add('is-open');
@@ -1595,6 +1869,7 @@
     });
     document.addEventListener('mousedown', function onDoc(e) {
       if (!root.isConnected) { document.removeEventListener('mousedown', onDoc); return; }
+      if (cmdManageEl && cmdManageEl.contains(e.target)) return;
       if (!wrap.contains(e.target)) closeMenu();
     });
   }
@@ -2100,7 +2375,7 @@
     if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 8);
     elm.style.left = left + 'px'; elm.style.top = top + 'px';
   }
-  function closeFloats(reason) { closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
+  function closeFloats(reason) { closeCmdManage(); closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
   function closePanel() { if (panelEl) { panelEl.remove(); panelEl = null; } }
   function closeDecision() { if (decisionEl) { decisionEl.remove(); decisionEl = null; } }
 })();

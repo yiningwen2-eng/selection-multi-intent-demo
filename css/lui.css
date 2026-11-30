@@ -389,20 +389,21 @@ button.lui-lite-expand:hover,
 }
 .lui-lite-toast.show { display: block; }
 
-/* 完整态：常用指令在发送钮左侧（二级菜单） */
+/* 完整态：常用指令轻量面板（仅置顶）+ 管理浮层 */
 .lui-bar-frequent-wrap {
   position: relative; flex-shrink: 0; align-self: center;
 }
 .lui-bar-frequent {
   display: inline-flex; align-items: center; gap: 2px;
-  height: 28px; padding: 0 8px; border: 0; border-radius: 999px;
+  height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
   background: #f3f4f6; color: #374151; font-size: 12px; cursor: pointer;
+  white-space: nowrap;
 }
 .lui-bar-frequent:hover,
 .lui-bar-frequent-wrap.is-open .lui-bar-frequent { background: #e5e7eb; color: #111827; }
 .lui-frequent-menu {
   position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 2;
-  min-width: 220px; max-width: 280px; padding: 6px; border-radius: 10px;
+  min-width: 200px; max-width: 260px; padding: 6px; border-radius: 10px;
   background: #fff; border: 1px solid #e5e7eb;
   box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
 }
@@ -412,23 +413,91 @@ button.lui-lite-expand:hover,
 .lui-frequent-empty {
   padding: 6px 8px 10px; font-size: 12px; line-height: 1.45; color: #9ca3af;
 }
-.lui-frequent-foot {
-  margin-top: 4px; padding: 6px 8px 4px; font-size: 10px; line-height: 1.4;
-  color: #9ca3af; border-top: 1px solid #f3f4f6;
-}
 .lui-frequent-item {
   display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
   border: 0; background: transparent; border-radius: 6px;
   padding: 7px 8px; font-size: 12px; color: #1f2937; cursor: pointer;
 }
 .lui-frequent-item-lab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lui-frequent-item-meta { flex-shrink: 0; font-size: 10px; color: #9ca3af; }
-.lui-frequent-unfav {
-  flex-shrink: 0; width: 18px; height: 18px; line-height: 16px; text-align: center;
-  border-radius: 4px; color: #9ca3af; font-size: 14px;
-}
-.lui-frequent-unfav:hover { background: #fee2e2; color: #b91c1c; }
 .lui-frequent-item:hover { background: #edf4ff; }
+.lui-frequent-more {
+  display: block; width: 100%; margin-top: 4px; padding: 8px;
+  border: 0; border-top: 1px solid #f3f4f6; border-radius: 0 0 6px 6px;
+  background: transparent; color: #2563eb; font-size: 12px; cursor: pointer; text-align: left;
+}
+.lui-frequent-more:hover { background: #eff6ff; }
+
+.lui-cmd-manage { position: fixed; inset: 0; z-index: 10080; }
+.lui-cmd-manage-mask { position: absolute; inset: 0; background: rgba(15, 23, 42, .28); }
+.lui-cmd-manage-panel {
+  position: absolute; right: 24px; top: 72px; bottom: 72px; width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column;
+  background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
+  box-shadow: 0 16px 48px rgba(15, 23, 42, .18); overflow: hidden;
+}
+.lui-cmd-manage-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px 8px; flex-shrink: 0;
+}
+.lui-cmd-manage-title { font-size: 16px; font-weight: 600; color: #111827; }
+.lui-cmd-manage-count { margin-left: 6px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+.lui-cmd-manage-x {
+  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer;
+}
+.lui-cmd-manage-x:hover { background: #f3f4f6; color: #111; }
+.lui-cmd-search-wrap { padding: 0 16px 10px; flex-shrink: 0; }
+.lui-cmd-search {
+  width: 100%; height: 36px; padding: 0 12px; border: 1px solid #e5e7eb; border-radius: 999px;
+  font-size: 13px; box-sizing: border-box; outline: none;
+}
+.lui-cmd-search:focus { border-color: #93c5fd; }
+.lui-cmd-manage-body { flex: 1; overflow: auto; padding: 0 8px 16px; }
+.lui-cmd-sec-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 8px 6px; font-size: 12px; color: #9ca3af;
+}
+.lui-cmd-add-btn {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 18px; line-height: 1; color: #6b7280; cursor: pointer;
+}
+.lui-cmd-add-btn:hover { background: #f3f4f6; color: #111; }
+.lui-cmd-add-row {
+  display: flex; gap: 6px; padding: 0 8px 8px; align-items: center;
+}
+.lui-cmd-add-input {
+  flex: 1; height: 32px; padding: 0 10px; border: 1px solid #93c5fd; border-radius: 8px;
+  font-size: 13px; outline: none;
+}
+.lui-cmd-add-ok {
+  height: 32px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: #2563eb; color: #fff; font-size: 12px; cursor: pointer;
+}
+.lui-cmd-empty { padding: 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
+.lui-cmd-row {
+  display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 8px;
+}
+.lui-cmd-row:hover { background: #f3f4f6; }
+.lui-cmd-row-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
+  border: 0; background: transparent; text-align: left; padding: 8px 6px;
+  font-size: 13px; color: #1f2937; cursor: pointer;
+}
+.lui-cmd-row-lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lui-cmd-tag {
+  flex-shrink: 0; padding: 1px 6px; border-radius: 999px; font-size: 10px;
+  color: #6b7280; background: #e5e7eb;
+}
+.lui-cmd-row-acts {
+  display: none; flex-shrink: 0; align-items: center; gap: 2px; padding-right: 4px;
+}
+.lui-cmd-row:hover .lui-cmd-row-acts { display: inline-flex; }
+.lui-cmd-ico {
+  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 13px; cursor: pointer; color: #6b7280;
+}
+.lui-cmd-ico:hover { background: #e5e7eb; color: #111; }
+.lui-cmd-ico.is-on { color: #d97706; }
 .lui-chip-wrap, .lui-sub-wrap {
   display: inline-flex; align-items: center; gap: 2px; max-width: 100%;
 }
