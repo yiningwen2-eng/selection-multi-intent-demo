@@ -577,7 +577,7 @@
     /* 确认清单主路径 A/B：松手不开场 icon，直接短指令；C/D 才先见 icon */
     if (tab.type === 'et') {
       var vEntry = demoVariant();
-      lastEntryPos = panelPosFromSelBR(selRect, entryPanelW());
+      /* 保留 icon 锚点；出 S1 后由 placeLiteAtSelBR 覆盖。勿在此用 520 宽预写 lastEntryPos */
       if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
       }
@@ -672,44 +672,25 @@
     lastEntryPos = { left: o.x, top: top, width: w, anchorRight: o.x + w, mode: 'lite', pinRight: false };
     return true;
   }
-  /* S2：左上角优先钉角点并向右铺；右侧不够再 right 钉角点并向左铺（完整输入较宽，允许翻折） */
-  function placeFullAtSelBR(elm, sel, pinChips) {
+  /* S2：与 S1 同左、同顶延续；宽度不少于 S1，禁止 pinChips 上抬导致整框上跳、变短 */
+  function placeFullAtSelBR(elm, sel, pinChips, fromPos) {
     if (!elm) return false;
     var o = brOrigin(sel);
     if (!o) return false;
-    var roomRight = Math.max(200, window.innerWidth - 8 - o.x);
+    var left = (fromPos && fromPos.left != null) ? fromPos.left : o.x;
+    var top = (fromPos && fromPos.top != null) ? fromPos.top : o.y;
+    var roomRight = Math.max(200, window.innerWidth - 8 - left);
     var want = entryPanelW();
-    var top = o.y;
+    if (fromPos && fromPos.width) want = Math.max(want, fromPos.width);
+    want = Math.min(Math.max(want, 320), roomRight);
     elm.style.maxWidth = 'calc(100vw - 16px)';
-    if (want <= roomRight) {
-      elm.style.width = want + 'px';
-      elm.style.left = o.x + 'px';
-      elm.style.right = 'auto';
-      lastEntryPos = { left: o.x, top: top, width: want, anchorRight: o.x + want, mode: 'full', pinRight: false };
-    } else if (roomRight >= 280) {
-      elm.style.width = roomRight + 'px';
-      elm.style.left = o.x + 'px';
-      elm.style.right = 'auto';
-      lastEntryPos = { left: o.x, top: top, width: roomRight, anchorRight: o.x + roomRight, mode: 'full', pinRight: false };
-    } else {
-      var anchorRight = Math.min(window.innerWidth - 8, o.x + ICON_SLOT);
-      var w = Math.min(want, Math.max(200, anchorRight - 8));
-      elm.style.width = w + 'px';
-      elm.style.left = 'auto';
-      elm.style.right = (window.innerWidth - anchorRight) + 'px';
-      lastEntryPos = { left: anchorRight - w, top: top, width: w, anchorRight: anchorRight, mode: 'full', pinRight: true };
-    }
-    if (pinChips) {
-      var chipsRow = elm.querySelector('.lui-chips-row');
-      if (chipsRow) {
-        elm.style.top = top + 'px';
-        top = top - chipsRow.offsetTop;
-      }
-    }
-    if (top + 72 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 72);
+    elm.style.width = want + 'px';
+    elm.style.left = left + 'px';
+    elm.style.right = 'auto';
+    if (top + 96 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 96);
     if (top < 8) top = 8;
     elm.style.top = top + 'px';
-    if (lastEntryPos) lastEntryPos.top = top;
+    lastEntryPos = { left: left, top: top, width: want, anchorRight: left + want, mode: 'full', pinRight: false };
     return true;
   }
   function panelPosFromSelBR(sel, width) {
@@ -743,15 +724,21 @@
     if (!elm) return;
     var r = elm.getBoundingClientRect();
     if (!r.width) return;
+    var mode = 'lite';
+    if (elm.classList && elm.classList.contains('lui-tbl-btn')) mode = 'icon';
+    if (elm.classList && elm.classList.contains('lui-bar')) mode = 'full';
     lastEntryPos = {
       left: r.left, top: r.top, width: r.width, anchorRight: r.right,
-      mode: lastEntryPos && lastEntryPos.mode, pinRight: !!(lastEntryPos && lastEntryPos.pinRight)
+      mode: mode, pinRight: false
     };
   }
   function placeEtEntryPanel(elm, pinChips) {
     if (cur && cur.tab && cur.tab.type === 'et') {
       var ctx = Editors.getContext(cur.tab);
-      if (ctx && ctx.type === 'cells') return placeFullAtSelBR(elm, ctx, pinChips);
+      if (ctx && ctx.type === 'cells') {
+        var keep = (lastEntryPos && (lastEntryPos.mode === 'lite' || lastEntryPos.mode === 'full')) ? lastEntryPos : null;
+        return placeFullAtSelBR(elm, ctx, pinChips, keep);
+      }
     }
     var pos = lastEntryPos || captureEntryPos();
     if (!pos) return false;
@@ -777,9 +764,11 @@
     if (!barEl || !ctx) return;
     if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
     else if (ctx.type === 'cells') {
-      if (placeFullAtSelBR(barEl, ctx, true)) return;
+      var keep = (lastEntryPos && (lastEntryPos.mode === 'lite' || lastEntryPos.mode === 'full' || lastEntryPos.mode === 'icon'))
+        ? lastEntryPos : null;
+      if (placeFullAtSelBR(barEl, ctx, false, keep)) return;
     }
-    else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, true)) return;
+    else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, false)) return;
     else placeFixed(barEl, ctx.rect, false);
   }
   /* 滚动/缩放时重钉 S0/S1/S2，不关入口 */
@@ -796,10 +785,10 @@
     }
     if (barEl) placeEtBar(ctx);
   }
+  /* S1 展开：对话气泡图标，无「输入」文案 */
   function inputGlyph() {
-    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-      '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5" stroke="currentColor" fill="none"/>' +
-      '<path d="M6 8h4M8 6v4" stroke="currentColor" stroke-linecap="round"/>' +
+    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<path d="M3.2 3.2h9.6c.77 0 1.4.63 1.4 1.4v5.2c0 .77-.63 1.4-1.4 1.4H7.1L4.2 13.5V11.2H3.2c-.77 0-1.4-.63-1.4-1.4V4.6c0-.77.63-1.4 1.4-1.4z" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/>' +
       '</svg>';
   }
   function scheduleDwellLite(tab) {
@@ -939,7 +928,7 @@
             '</button>';
           }).join('') +
         '</div>' +
-        '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>' +
+        '<button type="button" class="lui-lite-expand" title="打开输入框" aria-label="打开输入框">' + inputGlyph() + '</button>' +
       '</div>');
     document.body.appendChild(liteRecEl);
     /* 关键：logo 落在选区右下角外侧（图1），条随内容宽，不强制 520 */
@@ -959,8 +948,8 @@
     });
     function goFull(pre) {
       markRecReady();
-      captureEntryPos();
-      closeLiteRec(false, true);
+      if (liteRecEl) syncEntryPosFrom(liteRecEl);
+      /* 不调用 captureEntryPos：它会按 520 重算，把 S1 实测宽高冲掉 */
       if (pre) adoptRecItem(ctx, pre, true);
       else openBar(ctx, '');
     }
@@ -1331,9 +1320,19 @@
   function openBar(ctx, prefill, opts) {
     opts = opts || {};
     var etCells = !!(cur && cur.tab && cur.tab.type === 'et' && ctx && ctx.type === 'cells');
-    if (etCells) captureEntryPos();
+    /* 先从 S1/S0 实测坐标，避免 captureEntryPos 按 520 重算导致位置/宽度跳变 */
+    var fromLitePos = null;
+    if (etCells) {
+      if (liteRecEl && liteRecEl.isConnected) syncEntryPosFrom(liteRecEl);
+      else if (tblBtnEl && tblBtnEl.isConnected && tblBtnEl.style.display !== 'none') syncEntryPosFrom(tblBtnEl);
+      if (lastEntryPos) fromLitePos = {
+        left: lastEntryPos.left, top: lastEntryPos.top, width: lastEntryPos.width,
+        mode: lastEntryPos.mode, pinRight: false
+      };
+    }
     if (opts.keepObjMenu) { closeMenu(); closeTblBtn(); closeBar('replace'); }
     else closeFloats('replace');
+    if (fromLitePos) lastEntryPos = fromLitePos;
     barCtx = ctx;
     /* 选区保持：焦点进输入框后原生选区会消失，先在文内包 .lui-keep-sel 浅底（closeBar 时还原）。
        spans 覆盖选区涉及的全部块/单元格（全选、跨段都能完整保持）。

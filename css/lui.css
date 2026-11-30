@@ -348,14 +348,14 @@
 .lui-lite-item[data-type="style"] .lui-lite-type,
 .lui-lite-item[data-type="format"] .lui-lite-type { color: #9a3412; background: #fff1e8; }
 .lui-lite-label { overflow: hidden; text-overflow: ellipsis; }
-/* 「输入」弱强调：与灰底 chip 同级，仅浅蓝描边区分，禁止实心黑 */
+/* S1 展开：纯对话气泡图标，无「输入」文案 */
 button.lui-lite-expand,
 .lui-lite-expand {
-  flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid #c5d4f0 !important;
+  flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 1px solid #c5d4f0 !important;
   border-radius: 999px;
   background: #eef3fc !important; color: #3b6cc7 !important;
-  font-size: 12px; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
   box-shadow: none !important;
 }
 .lui-lite-expand-ico { display: block; flex-shrink: 0; color: inherit; }
@@ -363,6 +363,8 @@ button.lui-lite-expand:hover,
 .lui-lite-expand:hover {
   background: #e4ecfa !important; border-color: #a9bde8 !important; color: #2b5bb8 !important;
 }
+/* 完整态宽度跟 JS 锚点走，去掉写死 520 造成的视觉变短 */
+.lui-bar.lui-bar-et-entry { width: auto; min-width: 320px; }
 .lui-lite-toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
   z-index: 10060; display: none; padding: 8px 14px; border-radius: 999px;
