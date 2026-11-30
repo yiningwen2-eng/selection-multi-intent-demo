@@ -490,16 +490,15 @@
       var sel = window.getSelection();
       if (!sel.rangeCount || sel.isCollapsed) closeMenu();
     });
-    // 滚动/缩放：入口重算；输入框保持并吸附在新的可视区内。
+    // 滚动/缩放：et 入口全链路重钉右下角；其它浮层仍关
     window.addEventListener('scroll', function () {
-      closeMenu(); closeObjMenu(); closeTblBtn();
-      if (barEl && cur && cur.tab.type === 'et') {
-        var ctx = Editors.getContext(cur.tab);
-        if (ctx) { barCtx = ctx; placeEtBar(ctx); }
-      }
+      closeMenu(); closeObjMenu();
+      if (cur && cur.tab && cur.tab.type === 'et') repositionEtEntryCluster();
+      else closeTblBtn();
     }, true);
     window.addEventListener('resize', function () {
-      if (barEl && barCtx) placeEtBar(barCtx);
+      if (cur && cur.tab && cur.tab.type === 'et') repositionEtEntryCluster();
+      else if (barEl && barCtx) placeEtBar(barCtx);
     });
   }
 
@@ -557,10 +556,12 @@
     var selRect = (etCtx0 && etCtx0.rect) ? etCtx0.rect : rect;
     tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
     document.body.appendChild(tblBtnEl);
-    /* 图1：icon 锚在选区右下角外侧 */
-    var iconPos = anchorIconAtSelBR(selRect, tblBtnEl.offsetWidth || 32, tblBtnEl.offsetHeight || 32);
+    /* 图1：icon 锚在选区右下角外侧（全链路统一 resolveSelRect） */
+    var iconPos = anchorIconAtSelBR(etCtx0 || selRect, tblBtnEl.offsetWidth || 32, tblBtnEl.offsetHeight || 32);
+    tblBtnEl.style.right = 'auto';
     tblBtnEl.style.left = iconPos.left + 'px';
     tblBtnEl.style.top = iconPos.top + 'px';
+    lastEntryPos = { left: iconPos.left, top: iconPos.top, width: ICON_SLOT, anchorRight: iconPos.left + ICON_SLOT, mode: 'icon', pinRight: false };
     tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 不塌选区
     if (tab.type === 'et') setupEtEntryHover(tblBtnEl.querySelector('.lui-et-entry'));
     tblBtnEl.querySelector('.lui-ai-btn').addEventListener('click', function () {
@@ -620,71 +621,121 @@
     var bottom = r.bottom != null ? r.bottom : (r.top + (r.height || 0));
     return { left: left, top: top, right: right, bottom: bottom, width: right - left, height: bottom - top };
   }
-  /* 图1 角点：选区右下外侧，作为 icon / 长条 logo 的落点 */
+  /* 图1 角点：选区绿框右下外侧。全链路只认这个点，禁止 left=8 整条左漂 */
+  function resolveSelRect(selOrCtx) {
+    if (cur && cur.root) {
+      var overlay = cur.root.querySelector('.et-range-border');
+      if (overlay && !overlay.hidden) {
+        var or = overlay.getBoundingClientRect();
+        if (or.width > 1 && or.height > 1) return normalizeSelRect(or);
+      }
+    }
+    if (selOrCtx && selOrCtx.rect) return normalizeSelRect(selOrCtx.rect);
+    return normalizeSelRect(selOrCtx);
+  }
   function brOrigin(sel) {
-    sel = normalizeSelRect(sel);
+    sel = resolveSelRect(sel);
+    if (!sel) return null;
     return { x: sel.right + ANCHOR_GAP_X, y: sel.bottom + ANCHOR_GAP_Y, sel: sel };
   }
-  /* S0：icon 左上角 = 右下角点 */
+  /* S0：icon 左上角钉在角点 */
   function anchorIconAtSelBR(sel, iw, ih) {
     var o = brOrigin(sel);
+    if (!o) return { left: 8, top: 8 };
     iw = iw || ICON_SLOT; ih = ih || ICON_SLOT;
     var left = o.x;
     var top = o.y;
-    if (left + iw > window.innerWidth - 8) left = Math.max(8, o.sel.right - iw - ANCHOR_GAP_X);
+    if (left + iw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - iw);
     if (top + ih > window.innerHeight - 8) top = Math.max(8, o.sel.bottom - ih - ANCHOR_GAP_Y);
-    if (left < 8) left = 8;
     if (top < 8) top = 8;
     return { left: left, top: top };
   }
-  /* S1：宽度随内容；默认从右下角点向右展开（logo 落在图1位置）；右侧不够则改为右缘钉在角点、向左展开 */
+  /* S1：logo 左上角永远钉在图1角点，只向右展开；右侧不够就压缩 maxWidth，禁止向左翻折（翻折会整条贴到选区左侧） */
   function placeLiteAtSelBR(elm, sel) {
-    if (!elm || !sel) return false;
+    if (!elm) return false;
     var o = brOrigin(sel);
+    if (!o) return false;
+    var room = Math.max(120, window.innerWidth - 8 - o.x);
+    elm.style.right = 'auto';
+    elm.style.left = o.x + 'px';
     elm.style.width = 'max-content';
-    elm.style.maxWidth = 'min(520px, calc(100vw - 16px))';
-    elm.style.left = '-9999px';
-    elm.style.top = '0px';
-    var w = Math.ceil(elm.getBoundingClientRect().width) || 240;
-    var h = Math.ceil(elm.getBoundingClientRect().height) || 36;
-    var left = o.x;
+    elm.style.maxWidth = Math.min(520, room) + 'px';
     var top = o.y;
-    if (left + w > window.innerWidth - 8) {
-      left = Math.max(8, o.x + ICON_SLOT - w); /* 右缘对齐角点+icon 槽 */
-    }
-    if (top + h > window.innerHeight - 8) {
-      top = Math.max(8, o.sel.bottom - h - ANCHOR_GAP_Y);
-    }
-    if (left < 8) left = 8;
+    elm.style.top = '0px';
+    elm.style.visibility = 'hidden';
+    var h = Math.ceil(elm.offsetHeight) || 36;
+    var w = Math.min(Math.ceil(elm.offsetWidth) || 240, Math.min(520, room));
+    if (top + h > window.innerHeight - 8) top = Math.max(8, o.sel.bottom - h - ANCHOR_GAP_Y);
     if (top < 8) top = 8;
-    elm.style.left = left + 'px';
     elm.style.top = top + 'px';
-    lastEntryPos = { left: left, top: top, width: w, anchorRight: left + w, mode: 'lite' };
+    elm.style.visibility = 'visible';
+    lastEntryPos = { left: o.x, top: top, width: w, anchorRight: o.x + w, mode: 'lite', pinRight: false };
     return true;
   }
-  /* S2：较宽输入面板；右缘钉在「角点 + icon 槽」，向左铺；不够则缩短宽度，禁止改钉到屏幕左边导致整条左漂 */
+  /* S2：左上角优先钉角点并向右铺；右侧不够再 right 钉角点并向左铺（完整输入较宽，允许翻折） */
+  function placeFullAtSelBR(elm, sel, pinChips) {
+    if (!elm) return false;
+    var o = brOrigin(sel);
+    if (!o) return false;
+    var roomRight = Math.max(200, window.innerWidth - 8 - o.x);
+    var want = entryPanelW();
+    var top = o.y;
+    elm.style.maxWidth = 'calc(100vw - 16px)';
+    if (want <= roomRight) {
+      elm.style.width = want + 'px';
+      elm.style.left = o.x + 'px';
+      elm.style.right = 'auto';
+      lastEntryPos = { left: o.x, top: top, width: want, anchorRight: o.x + want, mode: 'full', pinRight: false };
+    } else if (roomRight >= 280) {
+      elm.style.width = roomRight + 'px';
+      elm.style.left = o.x + 'px';
+      elm.style.right = 'auto';
+      lastEntryPos = { left: o.x, top: top, width: roomRight, anchorRight: o.x + roomRight, mode: 'full', pinRight: false };
+    } else {
+      var anchorRight = Math.min(window.innerWidth - 8, o.x + ICON_SLOT);
+      var w = Math.min(want, Math.max(200, anchorRight - 8));
+      elm.style.width = w + 'px';
+      elm.style.left = 'auto';
+      elm.style.right = (window.innerWidth - anchorRight) + 'px';
+      lastEntryPos = { left: anchorRight - w, top: top, width: w, anchorRight: anchorRight, mode: 'full', pinRight: true };
+    }
+    if (pinChips) {
+      var chipsRow = elm.querySelector('.lui-chips-row');
+      if (chipsRow) {
+        elm.style.top = top + 'px';
+        top = top - chipsRow.offsetTop;
+      }
+    }
+    if (top + 72 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 72);
+    if (top < 8) top = 8;
+    elm.style.top = top + 'px';
+    if (lastEntryPos) lastEntryPos.top = top;
+    return true;
+  }
   function panelPosFromSelBR(sel, width) {
     var o = brOrigin(sel);
-    var anchorRight = Math.min(window.innerWidth - 8, o.x + ICON_SLOT);
-    var w = Math.min(width || entryPanelW(), window.innerWidth - 16);
-    var left = anchorRight - w;
-    if (left < 8) {
-      left = 8;
-      w = Math.max(200, anchorRight - left);
-    }
+    if (!o) return null;
+    var roomRight = Math.max(200, window.innerWidth - 8 - o.x);
+    var want = width || entryPanelW();
     var top = o.y;
     if (top + 72 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 72);
-    return { left: left, top: top, width: w, anchorRight: anchorRight, mode: 'full' };
+    if (want <= roomRight || roomRight >= 280) {
+      var w = Math.min(want, roomRight);
+      return { left: o.x, top: top, width: w, anchorRight: o.x + w, mode: 'full', pinRight: false };
+    }
+    var anchorRight = Math.min(window.innerWidth - 8, o.x + ICON_SLOT);
+    var w2 = Math.min(want, Math.max(200, anchorRight - 8));
+    return { left: anchorRight - w2, top: top, width: w2, anchorRight: anchorRight, mode: 'full', pinRight: true };
   }
   function refreshAnchorFromCtx(ctx) {
-    if (!ctx || ctx.type !== 'cells' || !ctx.rect) return lastEntryPos;
-    lastEntryPos = panelPosFromSelBR(ctx.rect, entryPanelW());
+    if (!ctx || ctx.type !== 'cells') return lastEntryPos;
+    lastEntryPos = panelPosFromSelBR(ctx, entryPanelW());
     return lastEntryPos;
   }
   function captureEntryPos() {
     if (cur && cur.tab && cur.tab.type === 'et') {
       var ctx = Editors.getContext(cur.tab);
-      if (ctx && ctx.type === 'cells' && ctx.rect) return refreshAnchorFromCtx(ctx);
+      if (ctx && ctx.type === 'cells') return refreshAnchorFromCtx(ctx);
     }
     return lastEntryPos;
   }
@@ -692,14 +743,27 @@
     if (!elm) return;
     var r = elm.getBoundingClientRect();
     if (!r.width) return;
-    lastEntryPos = { left: r.left, top: r.top, width: r.width, anchorRight: r.right, mode: lastEntryPos && lastEntryPos.mode };
+    lastEntryPos = {
+      left: r.left, top: r.top, width: r.width, anchorRight: r.right,
+      mode: lastEntryPos && lastEntryPos.mode, pinRight: !!(lastEntryPos && lastEntryPos.pinRight)
+    };
   }
   function placeEtEntryPanel(elm, pinChips) {
+    if (cur && cur.tab && cur.tab.type === 'et') {
+      var ctx = Editors.getContext(cur.tab);
+      if (ctx && ctx.type === 'cells') return placeFullAtSelBR(elm, ctx, pinChips);
+    }
     var pos = lastEntryPos || captureEntryPos();
     if (!pos) return false;
     elm.style.width = pos.width + 'px';
     elm.style.maxWidth = 'calc(100vw - 16px)';
-    elm.style.left = pos.left + 'px';
+    if (pos.pinRight && pos.anchorRight != null) {
+      elm.style.left = 'auto';
+      elm.style.right = (window.innerWidth - pos.anchorRight) + 'px';
+    } else {
+      elm.style.right = 'auto';
+      elm.style.left = pos.left + 'px';
+    }
     var top = pos.top;
     if (pinChips) {
       var chipsRow = elm.querySelector('.lui-chips-row');
@@ -713,11 +777,24 @@
     if (!barEl || !ctx) return;
     if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
     else if (ctx.type === 'cells') {
-      refreshAnchorFromCtx(ctx);
-      if (placeEtEntryPanel(barEl, true)) return;
+      if (placeFullAtSelBR(barEl, ctx, true)) return;
     }
     else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, true)) return;
     else placeFixed(barEl, ctx.rect, false);
+  }
+  /* 滚动/缩放时重钉 S0/S1/S2，不关入口 */
+  function repositionEtEntryCluster() {
+    if (!cur || cur.tab.type !== 'et') return;
+    var ctx = Editors.getContext(cur.tab);
+    if (!ctx || ctx.type !== 'cells') return;
+    if (liteRecEl) placeLiteAtSelBR(liteRecEl, ctx);
+    if (tblBtnEl && tblBtnEl.style.display !== 'none') {
+      var ip = anchorIconAtSelBR(ctx, tblBtnEl.offsetWidth || ICON_SLOT, tblBtnEl.offsetHeight || ICON_SLOT);
+      tblBtnEl.style.right = 'auto';
+      tblBtnEl.style.left = ip.left + 'px';
+      tblBtnEl.style.top = ip.top + 'px';
+    }
+    if (barEl) placeEtBar(ctx);
   }
   function inputGlyph() {
     return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
@@ -772,6 +849,15 @@
       if (node && node.parentNode) node.remove();
       if (restoreIcon && tblBtnEl) {
         tblBtnEl.style.display = '';
+        if (cur && cur.tab && cur.tab.type === 'et') {
+          var ctxR = Editors.getContext(cur.tab);
+          if (ctxR && ctxR.type === 'cells') {
+            var ipR = anchorIconAtSelBR(ctxR, tblBtnEl.offsetWidth || ICON_SLOT, tblBtnEl.offsetHeight || ICON_SLOT);
+            tblBtnEl.style.right = 'auto';
+            tblBtnEl.style.left = ipR.left + 'px';
+            tblBtnEl.style.top = ipR.top + 'px';
+          }
+        }
         tblBtnEl.classList.remove('is-fading-in');
         void tblBtnEl.offsetWidth;
         tblBtnEl.classList.add('is-fading-in');
@@ -857,8 +943,9 @@
       '</div>');
     document.body.appendChild(liteRecEl);
     /* 关键：logo 落在选区右下角外侧（图1），条随内容宽，不强制 520 */
-    if (!placeLiteAtSelBR(liteRecEl, ctx.rect)) {
-      var ip = anchorIconAtSelBR(ctx.rect);
+    if (!placeLiteAtSelBR(liteRecEl, ctx)) {
+      var ip = anchorIconAtSelBR(ctx);
+      liteRecEl.style.right = 'auto';
       liteRecEl.style.left = ip.left + 'px';
       liteRecEl.style.top = ip.top + 'px';
     }

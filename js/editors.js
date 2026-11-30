@@ -1328,18 +1328,28 @@
       else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
       else if (cols === 1 && rows >= 2) shape = 'text_col';
       else if (rows === 1 && cols >= 2) shape = 'single_row';
-      var tl = root.querySelector('td[data-r="' + rg.r1 + '"][data-c="' + rg.c1 + '"]');
-      var br = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
+      /* 优先用可见选区外框 overlay（与绿框一致），避免只取单元格时偏差 */
       var rect;
-      if (tl && br) {
-        var a = tl.getBoundingClientRect();
-        var b = br.getBoundingClientRect();
-        rect = {
-          left: a.left, top: a.top, right: b.right, bottom: b.bottom,
-          width: b.right - a.left, height: b.bottom - a.top
-        };
-      } else {
-        rect = root.getBoundingClientRect();
+      var overlay = root.querySelector('.et-range-border');
+      if (overlay && !overlay.hidden) {
+        var or = overlay.getBoundingClientRect();
+        if (or.width > 1 && or.height > 1) {
+          rect = { left: or.left, top: or.top, right: or.right, bottom: or.bottom, width: or.width, height: or.height };
+        }
+      }
+      if (!rect) {
+        var tl = root.querySelector('td[data-r="' + rg.r1 + '"][data-c="' + rg.c1 + '"]');
+        var brCell = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
+        if (tl && brCell) {
+          var a = tl.getBoundingClientRect();
+          var b = brCell.getBoundingClientRect();
+          rect = {
+            left: a.left, top: a.top, right: b.right, bottom: b.bottom,
+            width: b.right - a.left, height: b.bottom - a.top
+          };
+        } else {
+          rect = root.getBoundingClientRect();
+        }
       }
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
