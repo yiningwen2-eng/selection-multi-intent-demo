@@ -279,7 +279,8 @@
           ? ['calc', 'to_num', 'highlight', 'pivot']
           : ['tidy', 'dedupe', 'split_col', 'translate'];
       case 'text_col':
-        return ['translate', 'dedupe', 'split_col', 'extract'];
+        /* 翻译为 language 中频(~2.4%)，列尾出；不去抢去重/拆列 */
+        return ['dedupe', 'split_col', 'extract', 'translate'];
       case 'whole_row':
       case 'single_row':
         return ['merge_cells', 'beautify', 'insert_row', 'del_empty'];
@@ -297,7 +298,7 @@
             : ['calc', 'beautify', 'tidy', 'to_num'];
         }
         if (ctx && ctx.textCount > ctx.numCount) {
-          return ['beautify', 'tidy', 'translate', 'batch_edit'];
+          return ['beautify', 'tidy', 'batch_edit', 'translate'];
         }
         return ['beautify', 'tidy', 'calc', 'batch_edit'];
     }
