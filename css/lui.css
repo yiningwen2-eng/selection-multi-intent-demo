@@ -357,6 +357,53 @@ button.lui-lite-expand,
   box-shadow: none !important;
 }
 .lui-lite-expand-ico { display: block; flex-shrink: 0; color: inherit; }
+.lui-lite-expand.is-icon-only {
+  min-width: 32px; padding: 0 8px; gap: 0;
+  color: #2563eb !important; background: #eff6ff !important;
+}
+.lui-lite-expand.is-icon-only:hover {
+  background: #dbeafe !important; color: #1d4ed8 !important;
+}
+.lui-lite-rec.is-inline-e { max-width: min(560px, calc(100vw - 16px)); }
+
+/* E：图1 单条内联 — 气泡 | 输入 | 4 推荐 | 发送 */
+.lui-bar-et-inline .lui-bar-card {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; min-height: 44px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .12);
+  border-radius: 999px; background: #fff;
+}
+.lui-bar-et-inline .lui-bar-lead {
+  flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 999px;
+  background: #f3f4f6; color: #374151; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.lui-bar-et-inline .lui-bar-lead:hover { background: #e5e7eb; }
+.lui-bar-et-inline .lui-bar-input {
+  flex: 1; min-width: 88px; border: 0; outline: none; resize: none;
+  font-size: 13px; line-height: 20px; background: transparent;
+  height: 28px; max-height: 28px; overflow: hidden; padding: 4px 0;
+}
+.lui-bar-et-inline .lui-bar-chips-inline {
+  flex-shrink: 0; max-width: 56%; overflow: hidden;
+}
+.lui-bar-et-inline .lui-bar-chips-inline .lui-chips,
+.lui-bar-et-inline .lui-bar-chips-inline .lui-chip-list {
+  display: flex; flex-wrap: nowrap; gap: 6px; align-items: center;
+}
+.lui-bar-et-inline .lui-chip-wrap { display: inline-flex; }
+.lui-bar-et-inline .lui-chip {
+  background: #f3f4f6; border: 0; border-radius: 999px; padding: 4px 10px;
+  font-size: 12px; white-space: nowrap; cursor: pointer; color: #374151;
+}
+.lui-bar-et-inline .lui-chip:hover { background: #e5e7eb; }
+.lui-bar-et-inline .lui-chip.is-open { background: #edf4ff; color: #1d4ed8; }
+.lui-bar-et-inline .lui-chip-tag { display: none; }
+.lui-bar-et-inline .lui-bar-send {
+  flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
 button.lui-lite-expand:hover,
 .lui-lite-expand:hover {
   background: #e4ecfa !important; border-color: #a9bde8 !important; color: #2b5bb8 !important;

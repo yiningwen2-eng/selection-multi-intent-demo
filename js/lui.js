@@ -244,11 +244,16 @@
     return ids.map(shortCmd).filter(Boolean).slice(0, 4);
   }
 
-  /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
+  /* 交互方案：A 就绪即出 / B 常驻 / C 图标待命 / D 旧延展 / E 内联四推荐（A时序·图1样式） */
   function demoVariant() {
     var v = (window.DEMO_VARIANT || 'A').toUpperCase();
-    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D') v = 'A';
+    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D' && v !== 'E') v = 'A';
     return v;
+  }
+  function isInlineE() { return demoVariant() === 'E'; }
+  function isDirectLite() {
+    var v = demoVariant();
+    return v === 'A' || v === 'B' || v === 'E';
   }
   LUI.getDemoVariant = demoVariant;
   LUI.setDemoVariant = function (v) {
@@ -412,7 +417,10 @@
   function placeholderFor(ctx) {
     if (cur.tab.type !== 'et') return '描述您想做的任何更改…';
     if (ctx.type === 'chart') return '说说你想怎么调整这个图表';
-    if (ctx.type === 'cells') return '说说你想怎么处理这块数据';
+    if (ctx.type === 'cells') {
+      if (isInlineE()) return '输入要求或提问';
+      return '说说你想怎么处理这块数据';
+    }
     return '描述你想做的任何更改';
   }
 
@@ -592,11 +600,10 @@
       openBar(ctx, '');
     });
     if (tab.type === 'et') {
-      var vEntry = demoVariant();
       var panelW = entryPanelW();
       var panelPos = anchorSelBottomRight(selRect, panelW, 48);
       lastEntryPos = { left: panelPos.left, top: panelPos.top, width: panelW };
-      if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
+      if (isDirectLite() && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
       }
       scheduleDwellLite(tab);
@@ -622,12 +629,26 @@
       if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
       return 2000;
     }
-    /* A/B：直接出短指令，不经 icon；无额外等待 */
+    /* A/B/E：直接出短指令，不经 icon；无额外等待 */
     if (window.DEMO_DWELL_MS != null) return Math.max(0, window.DEMO_DWELL_MS);
     return 0;
   }
+  function chatBubbleGlyph() {
+    /* 优先用图标库气泡；无则内联简易对话框 */
+    try {
+      if (typeof icon === 'function') {
+        var s = icon('bubble', 16);
+        if (s && s.indexOf('svg') >= 0) return s;
+      }
+    } catch (e) {}
+    return '<svg class="lui-lite-expand-ico" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+      '<path d="M3.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8.2L5.5 14v-2.5H3.5A1.5 1.5 0 0 1 2 10V5a1.5 1.5 0 0 1 1.5-1.5z" stroke="currentColor" fill="none" stroke-linejoin="round"/>' +
+      '</svg>';
+  }
   function entryPanelW() {
-    return Math.min(520, Math.max(280, window.innerWidth - 16));
+    /* E 内联 4 推荐略宽，避免 chip 挤掉输入区 */
+    var max = isInlineE() ? 560 : 520;
+    return Math.min(max, Math.max(280, window.innerWidth - 16));
   }
   function captureEntryPos() {
     /* 优先用当前选区包围盒右下角外侧（与 icon 同族）；勿改回左对齐 */
@@ -674,7 +695,9 @@
   function placeEtBar(ctx) {
     if (!barEl || !ctx) return;
     if (ctx.type === 'chart') placeChartBar(barEl, ctx.rect);
-    else if (barEl.classList.contains('lui-bar-et-entry') && placeEtEntryPanel(barEl, true)) return;
+    /* E 芯片在卡片内，不按下方 chips-row 上移 */
+    else if (barEl.classList.contains('lui-bar-et-entry') &&
+      placeEtEntryPanel(barEl, !barEl.classList.contains('lui-bar-et-inline'))) return;
     else placeFixed(barEl, ctx.rect, false);
   }
   function inputGlyph() {
@@ -793,13 +816,16 @@
     captureEntryPos();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
     var useShort = demoVariant() !== 'D';
+    var expandBtn = isInlineE()
+      ? '<button type="button" class="lui-lite-expand is-icon-only" title="打开输入" aria-label="打开输入">' + chatBubbleGlyph() + '</button>'
+      : '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>';
     liteRecEl = el(
-      '<div class="lui-lite-rec is-morph" role="listbox" aria-label="选区快捷指令">' +
+      '<div class="lui-lite-rec is-morph' + (isInlineE() ? ' is-inline-e' : '') + '" role="listbox" aria-label="选区快捷指令">' +
         '<button type="button" class="lui-lite-logo" title="打开输入框" aria-label="打开输入">' +
           icon('lingxi_logo_m', 16) +
         '</button>' +
         '<div class="lui-lite-rec-items">' +
-          pool.map(function (it, i) {
+          pool.slice(0, 4).map(function (it, i) {
             var title = it.title || it.label || '';
             var tip = it.prompt || title;
             if (useShort) {
@@ -813,7 +839,7 @@
             '</button>';
           }).join('') +
         '</div>' +
-        '<button type="button" class="lui-lite-expand" title="打开输入框">' + inputGlyph() + '输入</button>' +
+        expandBtn +
       '</div>');
     document.body.appendChild(liteRecEl);
     if (!placeEtEntryPanel(liteRecEl, false)) {
@@ -1218,10 +1244,30 @@
     clearDwellTimer();
     clearLiteHold();
     closeLiteRec(false, true);
-    var chips = opts.bare ? null : chipsForContext(ctx);
+    /* E：与 S1 同一组最多 4 条短推荐；无常用；芯片内联在输入条右侧 */
+    var inlineE = etCells && isInlineE() && !opts.bare;
+    var chips = null;
+    if (!opts.bare) {
+      if (inlineE) {
+        var poolE = (lastLitePool && lastLitePool.length)
+          ? lastLitePool
+          : (recPoolForContext(ctx).lite || []);
+        chips = poolE.slice(0, 4).map(function (it) {
+          return {
+            label: it.title || it.label,
+            prompt: it.prompt,
+            contentType: it.contentType || 'instruction',
+            action: 'fill_prompt',
+            desc: it.prompt
+          };
+        });
+        lastLitePool = poolE.slice(0, 4);
+      } else {
+        chips = chipsForContext(ctx);
+      }
+    }
     if (chips && !chips.length) chips = null;
-    /* 完整态对齐现网：无设置齿轮。关入口只走 S0 tip。常用=个人资产，见 loadFrequentStore */
-    var showFrequent = cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
+    var showFrequent = !inlineE && cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
     var frequentBtn = showFrequent
       ? '<div class="lui-bar-frequent-wrap">' +
           '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="我的常用与收藏">' +
@@ -1230,17 +1276,27 @@
           '<div class="lui-frequent-menu" role="menu" hidden></div>' +
         '</div>'
       : '';
+    var barClass = 'lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + (inlineE ? ' lui-bar-et-inline' : '');
+    var cardInner;
+    if (inlineE) {
+      cardInner =
+        '<button type="button" class="lui-bar-lead" title="输入" aria-label="聚焦输入">' + chatBubbleGlyph() + '</button>' +
+        '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
+        (chips ? '<div class="lui-bar-chips-inline"><div class="lui-chips"></div></div>' : '') +
+        '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>';
+    } else {
+      cardInner =
+        (opts.onBack
+          ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
+          : '') +
+        '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
+        frequentBtn +
+        '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>';
+    }
     barEl = el(
-      '<div class="lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + '">' +
-        '<div class="lui-bar-card">' +
-          (opts.onBack
-            ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
-            : '') +
-          '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
-          frequentBtn +
-          '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>' +
-        '</div>' +
-        (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
+      '<div class="' + barClass + '">' +
+        '<div class="lui-bar-card">' + cardInner + '</div>' +
+        (!inlineE && chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
       '</div>');
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
@@ -1265,6 +1321,8 @@
     input.focus();
     input.select();
 
+    var leadBtn = barEl.querySelector('.lui-bar-lead');
+    if (leadBtn) leadBtn.addEventListener('click', function () { input.focus(); });
     var backBtn = barEl.querySelector('.lui-bar-back');
     if (backBtn) backBtn.addEventListener('click', function () { closeBar(); opts.onBack(); });
     input.addEventListener('input', function () { sendBtn.disabled = !input.value.trim(); autoGrowInput(input); });
@@ -1279,8 +1337,8 @@
     });
     sendBtn.addEventListener('click', function () { if (input.value.trim()) submit(ctx, input.value.trim()); });
 
-    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn);
-    wireFrequentMenu(barEl, input, sendBtn);
+    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn, { simple: inlineE });
+    if (!inlineE) wireFrequentMenu(barEl, input, sendBtn);
   }
 
   /* ── 常用 / 收藏：个人资产，与场景推荐分区 ──
@@ -1458,17 +1516,22 @@
     return '';
   }
 
-  function paintChips(box, chips, ctx, input, sendBtn) {
+  function paintChips(box, chips, ctx, input, sendBtn, paintOpts) {
+    paintOpts = paintOpts || {};
+    var simple = !!paintOpts.simple;
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
-      var tag = contentTypeTag(c.contentType);
-      var favOn = isFavorited(c.prompt || c.label);
+      var tag = simple ? '' : contentTypeTag(c.contentType);
+      var favOn = !simple && isFavorited(c.prompt || c.label);
+      var favBtn = simple ? '' : (
+        '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-fav-i="' + i + '" title="' +
+          (favOn ? '取消收藏' : '收藏到「常用」') + '" aria-label="收藏">' + (favOn ? '★' : '☆') + '</button>'
+      );
       return '<span class="lui-chip-wrap">' +
         '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
         (tag ? '<span class="lui-chip-tag">' + esc(tag) + '</span>' : '') +
         '<span class="lui-chip-label">' + esc(c.label) + '</span></button>' +
-        '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-fav-i="' + i + '" title="' +
-          (favOn ? '取消收藏' : '收藏到「常用」') + '" aria-label="收藏">' + (favOn ? '★' : '☆') + '</button>' +
+        favBtn +
         '</span>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip-fav'), function (favEl) {
@@ -1492,7 +1555,7 @@
         box.classList.remove('is-sub');
 
         /* 模板/样式/格式/建表：写入类型说明，不假装成一条编辑指令 */
-        if (chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
+        if (!simple && chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
           var typed = '【' + (contentTypeTag(chip.contentType) || '推荐') + '】' + chip.label +
             (chip.desc ? ' · ' + chip.desc : '');
           input.value = chip.prompt || typed;
@@ -1507,7 +1570,7 @@
         sendBtn.disabled = false;
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
-        if (!chip.subs || !chip.subs.length) return;
+        if (simple || !chip.subs || !chip.subs.length) return;
         box.classList.add('is-sub');
         box.insertAdjacentHTML('beforeend', '<div class="lui-sub-list">' +
           chip.subs.map(function (s, si) {

@@ -4,19 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>选区多意图推荐 · 基于画布内 AI 编辑 Demo</title>
-<!-- kd tokens（原样复制，勿改） -->
 <link rel="stylesheet" href="css/tokens.css">
-<!-- ribbon 复用样式（抽取自 wps-ribbon/previews，原样保留） -->
 <link rel="stylesheet" href="css/ribbon.css">
-<!-- 页面样式 -->
 <link rel="stylesheet" href="css/app.css?v=202610">
-<!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261003">
-<!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261130-br">
+  <link rel="stylesheet" href="css/lui.css?v=20261130-e">
   <style>
     .demo-guide{
-      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:380px;
+      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:400px;
       background:rgba(17,24,39,.94);color:#fff;border-radius:10px;padding:10px 12px;
       font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.2);
@@ -35,7 +30,7 @@
       var h = location.hash || '';
       var dwell = /(?:^|[&#])dwell=(\d+)/.exec(h);
       var hold = /(?:^|[&#])hold=(\d+)/.exec(h);
-      var variant = /(?:^|[&#])v=([A-Da-d])/.exec(h);
+      var variant = /(?:^|[&#])v=([A-Ea-e])/.exec(h);
       if (dwell) window.DEMO_DWELL_MS = +dwell[1];
       if (hold) window.DEMO_LITE_HOLD_MS = +hold[1];
       if (variant) window.DEMO_VARIANT = variant[1].toUpperCase();
@@ -45,16 +40,17 @@
           if (stored) window.DEMO_VARIANT = stored;
         } catch (e) {}
       }
-      if (!window.DEMO_VARIANT) window.DEMO_VARIANT = 'A';
+      if (!window.DEMO_VARIANT) window.DEMO_VARIANT = 'E';
     })();
   </script>
 </head>
 <body>
   <div class="demo-guide" id="demoGuide">
-    <b>选区多意图推荐 · 确认清单主路径 = A</b>
+    <b>选区多意图推荐 · 默认看 E（图1内联）</b>
     <label>交互方案
       <select id="demoVariant" aria-label="交互方案">
-        <option value="A">A 松手→直接短指令（主路径）</option>
+        <option value="E">E 内联四推荐（A时序·图1）</option>
+        <option value="A">A 松手→直接短指令（原主路径）</option>
         <option value="B">B 短指令常驻不收回</option>
         <option value="C">C 先 icon · hover 才出（对照）</option>
         <option value="D">D 先 icon 再延展（旧对照）</option>
@@ -62,25 +58,16 @@
     </label>
     <div class="var-desc" id="demoVariantDesc"></div>
     <div class="muted" style="margin-top:8px">
-      A：框选明细 → 选区下方出短指令（不闪 icon）→ 约 5s 收为 icon → 点「输入」进完整态。<br>
-      完整态沿用现网：占位「说说你想怎么处理这块数据」+ 一级 chip + 点开二级级联置入（不直发）。<br>
-      换选区试：框选明细块 / 点列头 / 点行号 / 框空白或表头行 — S1 短标题会变。
+      E：时序同 A；无「常用」；S1/S2 同一组 4 条推荐；S1 仅气泡图标；S2 推荐在输入条右侧（图1）。
     </div>
   </div>
-  <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
   <div id="doc-tab-bar"></div>
-
-  <!-- 主页视图（home.js 渲染） -->
   <main id="view-home"></main>
-
-  <!-- 编辑器视图（editors.js 渲染，四组件共用此容器） -->
   <main id="view-editor" hidden></main>
-
-  <!-- 弹窗挂载点（新建弹窗等） -->
   <div id="modal-root"></div>
 
   <script src="js/icons.js?v=20261003"></script>
-  <script src="js/mock-files.js?v=20261130-br"></script>
+  <script src="js/mock-files.js?v=20261130-e"></script>
   <script src="js/mock/agent-scripts.js?v=202610"></script>
   <script src="js/mock/lui-scripts.js"></script>
   <script src="ribbons/wps.js"></script>
@@ -89,15 +76,16 @@
   <script src="ribbons/pdf.js"></script>
   <script src="js/agent.js?v=20261003"></script>
   <script src="js/ribbon-ladder.js"></script>
-  <script src="js/editors.js?v=20261130-br"></script>
+  <script src="js/editors.js?v=20261130-e"></script>
   <script src="js/editor-api.js"></script>
-  <script src="js/lui.js?v=20261130-br"></script>
+  <script src="js/lui.js?v=20261130-e"></script>
   <script src="js/home.js"></script>
-  <script src="js/app.js?v=20261130-br"></script>
+  <script src="js/app.js?v=20261130-e"></script>
   <script>
     (function () {
       var DESCS = {
-        A: '确认清单主路径：松手直接 S1；收回落 S0；点开 S2=现网完整框+级联。',
+        E: '图1样式：气泡+4推荐内联；无常用；自动/hover/点击后推荐一致；时序同 A。',
+        A: '确认清单主路径：松手直接 S1；收回落 S0；点开 S2=现网完整框+级联（可含常用）。',
         B: '短指令常驻，本选区不自动收回。',
         C: '对照：先出 icon，hover 才出短指令。',
         D: '对照旧：先 icon 再延展，会闪一下。'
@@ -105,10 +93,10 @@
       var sel = document.getElementById('demoVariant');
       var desc = document.getElementById('demoVariantDesc');
       function syncDesc() {
-        var v = (sel.value || 'A').toUpperCase();
+        var v = (sel.value || 'E').toUpperCase();
         desc.textContent = DESCS[v] || '';
       }
-      sel.value = (window.DEMO_VARIANT || 'A').toUpperCase();
+      sel.value = (window.DEMO_VARIANT || 'E').toUpperCase();
       syncDesc();
       sel.addEventListener('change', function () {
         var v = sel.value.toUpperCase();
@@ -124,4 +112,3 @@
   </script>
 </body>
 </html>
-
