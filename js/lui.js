@@ -307,7 +307,7 @@
     }
   }
 
-  /* 现网推荐规则 · 一级+二级级联（S2 完整态沿用；S1 只用短标题） */
+  /* 现网几何级联（legacy）：本期已用选区短推荐替掉固定二级，函数保留备查，运行时不调用 */
   function geomCascadeChips(shape, ctx) {
     var sub = function (label, prompt) { return { label: label, prompt: prompt }; };
     var tidy2d = {
@@ -394,28 +394,23 @@
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
     var lite = shortCmds(liteIdsForShape(shape, ctx));
-    /* S1 / hover / S2 一级 chip 同一套短标题；级联文案仍可从现网池按标题挂上 */
-    var cascadeByLabel = {};
-    geomCascadeChips(shape, ctx).forEach(function (c) {
-      if (c && c.label) cascadeByLabel[c.label] = c;
-    });
+    /* S1/hover/S2 同一套短标题；推荐替掉现网固定二级，不再挂 subs */
     var full = lite.map(function (c) {
       var title = c.title || c.label || '';
-      var hit = cascadeByLabel[title];
       return {
         label: title,
         prompt: c.prompt || title,
         contentType: c.contentType || 'instruction',
         action: 'fill_prompt',
         desc: c.prompt || title,
-        subs: hit && hit.subs ? hit.subs : null
+        subs: null
       };
     });
     return { lite: lite, full: full, shape: shape };
   }
 
   function chipsForContext(ctx) {
-    /* 与 S1/hover 同文案：优先本选区已展示过的 lastLitePool */
+    /* 与 S1/hover 同文案：优先本选区已展示过的 lastLitePool；无二级 */
     if (cur.tab.type === 'et' && ctx && ctx.type === 'cells' && lastLitePool && lastLitePool.length) {
       return lastLitePool.map(function (c) {
         return {
@@ -1624,8 +1619,7 @@
     rePinEtBarToChips();
   }
 
-  /* 推荐 chips 全程保留：点击只把提示词带入输入框并标记当前项，不直接发送。
-     有子项时在一级 chips 下方展开；点击二级后一级与二级推荐都继续保留，方便反复切换。 */
+  /* 推荐 chips：点击只置入输入框，不直发；选区推荐已替掉现网固定二级，不再展开 subs */
   function contentTypeTag(t) {
     if (t === 'create_table') return '建表';
     if (t === 'template') return '模板';
@@ -1637,7 +1631,6 @@
   }
 
   function paintChips(box, chips, ctx, input, sendBtn, syncSend) {
-    /* S2 对齐现网：chip 只出文案，不挂「建表/填表/样式」分类字；类型仅 data-type 供弱样式 */
     function afterFill() {
       if (syncSend) syncSend();
       else sendBtn.disabled = !String(input.value || '').trim();
@@ -1653,46 +1646,10 @@
         var chip = chips[+chipEl.getAttribute('data-i')];
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
-        var oldSubs = box.querySelector('.lui-sub-list');
-        if (oldSubs) oldSubs.remove();
-        box.classList.remove('is-sub');
-
-        if (chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
-          input.value = chip.prompt || chip.label;
-          afterFill();
-          input.focus();
-          input.setSelectionRange(input.value.length, input.value.length);
-          return;
-        }
-
-        var prompt = chip.prompt || chip.label;
-        input.value = prompt;
+        input.value = chip.prompt || chip.label || '';
         afterFill();
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
-        if (!chip.subs || !chip.subs.length) return;
-        box.classList.add('is-sub');
-        box.insertAdjacentHTML('beforeend', '<div class="lui-sub-list">' +
-          chip.subs.map(function (s, si) {
-            var lab = typeof s === 'string' ? s : (s.label || '');
-            return '<button type="button" class="lui-sub-chip" data-si="' + si + '">' +
-              icon('arrow_right_up', 12) + esc(lab) + '</button>';
-          }).join('') + '</div>');
-        Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (subEl) {
-          subEl.addEventListener('click', function () {
-            var si = +subEl.getAttribute('data-si');
-            var s = chip.subs[si];
-            var filled = typeof s === 'string'
-              ? (prompt.replace(/[，,]\s*$/, '') + '，' + s)
-              : (s.prompt || (prompt.replace(/[，,]\s*$/, '') + '，' + (s.label || '')));
-            input.value = filled;
-            afterFill();
-            Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (x) { x.classList.remove('is-open'); });
-            subEl.classList.add('is-open');
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-          });
-        });
       });
     });
     var chipEls = box.querySelectorAll('.lui-chip');
