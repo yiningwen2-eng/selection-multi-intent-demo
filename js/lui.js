@@ -521,50 +521,65 @@
     });
   };
 
-  /* 表格区选小按钮（PRD 4.1 形态③）：区选完成只先出轻量入口（选区左下角「AI编辑」单按钮胶囊），
-     点击才唤起输入框（表格场景 chips）；单格/无区选不出。
-     wps 内嵌表格：bindWps 区选 mouseup 后调用（tab.doc.tblSel 已写）；
-     et：bindEt 的 document mouseup 落定后调用（读 tab.doc.selRange）。 */
+  /* 表格区选入口：锚点按图1 — 选区右下角外侧（bottom-right），非左下/选区中部。
+     单格/无区选不出。et：读整块 sel 包围盒；wps 内嵌表仍用角格近似。 */
+  function clampPos(left, top, w, h) {
+    var L = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    var T = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+    return { left: L, top: T };
+  }
+  /* 图1：icon / 长条右缘对齐选区右缘，顶边贴选区底边外侧 */
+  function anchorSelBottomRight(selRect, w, h) {
+    var gap = 4;
+    var left = (selRect.right != null ? selRect.right : selRect.left + selRect.width) - w;
+    var top = (selRect.bottom != null ? selRect.bottom : selRect.top + selRect.height) + gap;
+    if (top + h > window.innerHeight - 8) {
+      top = (selRect.bottom != null ? selRect.bottom : selRect.top + selRect.height) - h - gap;
+    }
+    return clampPos(left, top, w, h);
+  }
   LUI.onTblRangeSel = function (tab) {
     if (!cur || cur.tab !== tab || playing || barEl) return; // 输入框已开：不再出/重建按钮
     if (tab.type === 'et' && !storedOn(ET_ENTRY_SETTING)) return;
-    if (tblBtnEl) return; // 按钮已在且区选未变（含按钮自身点击前的 mouseup）：不重建，重建会让 click 无法派发
-    closeTblBtn();
     var m = tab.doc;
     var cell = null, rng = null, bi = -1;
+    var selRect = null;
+    var etCtx = null;
+    var selKey = '';
     if (tab.type === 'wps') {
       if (!m.tblSel) return;
       bi = m.tblSel.blockIdx;
       rng = m.tblSel;
+      selKey = 'wps:' + bi + ':' + rng.r1 + ':' + rng.c1 + ':' + rng.r2 + ':' + rng.c2;
       var tbl = cur.docEl.childNodes[bi];
       var tr = tbl && tbl.rows && tbl.rows[rng.r2];
-      cell = tr && tr.cells[rng.c1]; // 选区左下角格
-    } else { // et：selRange 非空即区选（单选 selRange=null）
+      cell = tr && tr.cells[rng.c2 != null ? rng.c2 : rng.c1];
+      if (!cell) return;
+      selRect = cell.getBoundingClientRect();
+    } else {
       if (!m.selRange) return;
       rng = m.selRange;
-      var etCtx = Editors.getContext(tab);
+      etCtx = Editors.getContext(tab);
       if (!etCtx || etCtx.type !== 'cells') return;
       var rangeKey = 'cells:' + etCtx.a1;
-      if (m.etAiSentKey === rangeKey) return; // 当前选区已发送：入口隐藏，直到选区变化
-      cell = cur.root.querySelector('td[data-r="' + rng.r2 + '"][data-c="' + rng.c2 + '"]');
+      selKey = rangeKey;
+      if (m.etAiSentKey === rangeKey) return;
+      selRect = etCtx.rect;
+      if (!selRect || !(selRect.width || selRect.height)) return;
     }
-    if (!cell) return;
-    var rect = cell.getBoundingClientRect();
-    /* 与现网一致：入口锚在选区下方偏左（用整块选区 rect，不只右下角格） */
-    var selRect = rect;
-    if (tab.type === 'et') {
-      var etCtx0 = Editors.getContext(tab);
-      if (etCtx0 && etCtx0.rect) selRect = etCtx0.rect;
-    }
-    tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
+    /* 同选区重复 mouseup（点 icon 前）不重建，避免吃掉 click；换选区则重锚到新右下角 */
+    if (tblBtnEl && tblBtnEl.getAttribute('data-sel') === selKey) return;
+    closeTblBtn();
+    hasLiteOffered = false;
+    lastLitePool = [];
+    tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '" data-sel="' + esc(selKey) + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
     document.body.appendChild(tblBtnEl);
-    var panelW = entryPanelW();
-    var anchorLeft = Math.max(8, Math.min(selRect.left, window.innerWidth - panelW - 8));
-    var entryTop = selRect.bottom + 8;
-    if (entryTop + 48 > window.innerHeight - 8) entryTop = Math.max(8, selRect.top - 48);
-    tblBtnEl.style.left = anchorLeft + 'px';
-    tblBtnEl.style.top = Math.max(8, Math.min(entryTop, window.innerHeight - tblBtnEl.offsetHeight - 8)) + 'px';
-    tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 不塌选区
+    var btnW = tblBtnEl.offsetWidth || 36;
+    var btnH = tblBtnEl.offsetHeight || 36;
+    var iconPos = anchorSelBottomRight(selRect, btnW, btnH);
+    tblBtnEl.style.left = iconPos.left + 'px';
+    tblBtnEl.style.top = iconPos.top + 'px';
+    tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     if (tab.type === 'et') setupEtEntryHover(tblBtnEl.querySelector('.lui-et-entry'));
     tblBtnEl.querySelector('.lui-ai-btn').addEventListener('click', function () {
       clearDwellTimer();
@@ -572,14 +587,15 @@
       closeLiteRec(false);
       var ctx = tab.type === 'wps'
         ? { type: 'table', text: '', blockIdx: bi, start: 0, end: 0,
-            tblRange: { r1: rng.r1, c1: rng.c1, r2: rng.r2, c2: rng.c2 }, rect: rect }
+            tblRange: { r1: rng.r1, c1: rng.c1, r2: rng.r2, c2: rng.c2 }, rect: selRect }
         : (Editors.getContext(tab) || fallbackCtx());
-      openBar(ctx, ''); // 点 icon → 完整输入+推荐+常用/收藏
+      openBar(ctx, '');
     });
-    /* 确认清单主路径 A/B：松手不开场 icon，直接短指令；C/D 才先见 icon */
     if (tab.type === 'et') {
       var vEntry = demoVariant();
-      lastEntryPos = { left: anchorLeft, top: entryTop, width: panelW };
+      var panelW = entryPanelW();
+      var panelPos = anchorSelBottomRight(selRect, panelW, 48);
+      lastEntryPos = { left: panelPos.left, top: panelPos.top, width: panelW };
       if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
       }
@@ -614,15 +630,24 @@
     return Math.min(520, Math.max(280, window.innerWidth - 16));
   }
   function captureEntryPos() {
+    /* 优先用当前选区包围盒右下角外侧（与 icon 同族）；勿改回左对齐 */
+    if (cur && cur.tab && cur.tab.type === 'et') {
+      var ctx = Editors.getContext(cur.tab);
+      if (ctx && ctx.type === 'cells' && ctx.rect) {
+        var w = entryPanelW();
+        var p = anchorSelBottomRight(ctx.rect, w, 48);
+        lastEntryPos = { left: p.left, top: p.top, width: w };
+        return lastEntryPos;
+      }
+    }
     var r = null;
     if (liteRecEl) r = liteRecEl.getBoundingClientRect();
     else if (tblBtnEl && tblBtnEl.style.display !== 'none') r = tblBtnEl.getBoundingClientRect();
     if (!r || !(r.width || r.height)) return lastEntryPos;
-    var w = entryPanelW();
-    /* 左缘跟轻量条/icon 对齐，不够贴右时只收宽度，不把面板拽到选区中间 */
-    var left = Math.max(8, r.left);
-    if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
-    lastEntryPos = { left: left, top: r.top, width: w };
+    var w2 = entryPanelW();
+    var left = r.right - w2;
+    var p2 = clampPos(left, r.top, w2, 48);
+    lastEntryPos = { left: p2.left, top: p2.top, width: w2 };
     return lastEntryPos;
   }
   function syncEntryPosFrom(elm) {

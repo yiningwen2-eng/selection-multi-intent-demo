@@ -1329,7 +1329,18 @@
       else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
       else if (cols === 1 && rows >= 2) shape = 'text_col';
       else if (rows === 1 && cols >= 2) shape = 'single_row';
-      var corner = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
+      /* 整块选区包围盒（供入口锚到右下角外侧，勿只用单格） */
+      var tl = root.querySelector('td[data-r="' + rg.r1 + '"][data-c="' + rg.c1 + '"]');
+      var br = root.querySelector('td[data-r="' + rg.r2 + '"][data-c="' + rg.c2 + '"]');
+      var selBox = root.getBoundingClientRect();
+      if (tl && br) {
+        var rTl = tl.getBoundingClientRect();
+        var rBr = br.getBoundingClientRect();
+        selBox = {
+          left: rTl.left, top: rTl.top, right: rBr.right, bottom: rBr.bottom,
+          width: rBr.right - rTl.left, height: rBr.bottom - rTl.top
+        };
+      }
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
         text: vals.join('、'), emptyRatio: emptyRatio, headerLike: headerLike,
@@ -1337,7 +1348,7 @@
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
         isWholeRow: isWholeRow, isWholeCol: isWholeCol,
         blockIdx: -1, start: 0, end: 0,
-        rect: corner ? corner.getBoundingClientRect() : root.getBoundingClientRect() };
+        rect: selBox };
     }
     var td = root.querySelector('td[data-r="' + m.sel.r + '"][data-c="' + m.sel.c + '"]');
     return { type: 'cursor', text: m.cells[etAddr(m.sel.r, m.sel.c)] || '', blockIdx: -1, start: 0, end: 0,
