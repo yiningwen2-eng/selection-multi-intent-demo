@@ -1664,14 +1664,11 @@
             '<div class="lui-cmd-manage-title">更多指令 <span class="lui-cmd-manage-count"></span></div>' +
             '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
           '</div>' +
-          '<div class="lui-cmd-search-wrap">' +
-            '<input class="lui-cmd-search" type="search" placeholder="搜索指令" />' +
-          '</div>' +
-          '<div class="lui-cmd-add-bar">' +
-            '<input class="lui-cmd-add-input" placeholder="输入要添加的指令" />' +
+          '<div class="lui-cmd-combo-bar">' +
+            '<input class="lui-cmd-combo" type="text" placeholder="搜索或输入新指令" />' +
             '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
           '</div>' +
-          '<div class="lui-cmd-tip">☆ 置顶最多 ' + PIN_MAX + ' 条，出现在「常用指令」一级面板</div>' +
+          '<div class="lui-cmd-tip">输入即搜索；点添加写入。☆ 置顶最多 ' + PIN_MAX + ' 条</div>' +
           '<div class="lui-cmd-manage-body"></div>' +
         '</div>' +
       '</div>');
@@ -1680,8 +1677,7 @@
 
     var body = cmdManageEl.querySelector('.lui-cmd-manage-body');
     var countEl = cmdManageEl.querySelector('.lui-cmd-manage-count');
-    var search = cmdManageEl.querySelector('.lui-cmd-search');
-    var addInputFixed = cmdManageEl.querySelector('.lui-cmd-add-bar .lui-cmd-add-input');
+    var combo = cmdManageEl.querySelector('.lui-cmd-combo');
     var addOkFixed = cmdManageEl.querySelector('[data-add-ok]');
 
     function paint() {
@@ -1689,7 +1685,9 @@
       countEl.textContent = '共' + loadCmdStore().items.length + '条';
       var html = '';
       if (!all.length) {
-        html = '<div class="lui-cmd-empty">暂无指令。上方可添加，或从侧栏收藏</div>';
+        html = q
+          ? '<div class="lui-cmd-empty">无匹配结果，可点「添加」写入该指令</div>'
+          : '<div class="lui-cmd-empty">暂无指令。上方输入后点添加，或从侧栏收藏</div>';
       } else {
         all.forEach(function (it) { html += cmdRowHtml(it); });
       }
@@ -1773,24 +1771,33 @@
       });
     }
 
-    if (addOkFixed) addOkFixed.addEventListener('click', function () {
-      if (!addInputFixed) return;
-      if (addCustomCmd(addInputFixed.value)) {
-        addInputFixed.value = '';
+    function tryAddFromCombo() {
+      if (!combo) return;
+      var text = String(combo.value || '').trim();
+      if (!text) return;
+      if (addCustomCmd(text)) {
+        combo.value = '';
+        q = '';
         toastLite('已添加');
         paint();
+      } else {
+        toastLite('已存在或无效');
       }
-    });
-    if (addInputFixed) addInputFixed.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (addOkFixed) addOkFixed.click();
-      }
-    });
-    search.addEventListener('input', function () {
-      q = search.value || '';
-      paint();
-    });
+    }
+    if (addOkFixed) addOkFixed.addEventListener('click', tryAddFromCombo);
+    if (combo) {
+      combo.addEventListener('input', function () {
+        q = combo.value || '';
+        paint();
+      });
+      combo.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          tryAddFromCombo();
+        }
+      });
+      setTimeout(function () { combo.focus(); }, 0);
+    }
     Array.prototype.forEach.call(cmdManageEl.querySelectorAll('[data-close]'), function (x) {
       x.addEventListener('click', closeCmdManage);
     });
