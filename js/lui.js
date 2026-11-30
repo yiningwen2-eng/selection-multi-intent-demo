@@ -672,13 +672,13 @@
     lastEntryPos = { left: o.x, top: top, width: w, anchorRight: o.x + w, mode: 'lite', pinRight: false };
     return true;
   }
-  /* S2：与 S1 同左、同顶延续；宽度不少于 S1，禁止 pinChips 上抬导致整框上跳、变短 */
+  /* S2：推荐行钉在 S1 原位不跳；输入卡片叠在推荐上方 */
   function placeFullAtSelBR(elm, sel, pinChips, fromPos) {
     if (!elm) return false;
     var o = brOrigin(sel);
     if (!o) return false;
     var left = (fromPos && fromPos.left != null) ? fromPos.left : o.x;
-    var top = (fromPos && fromPos.top != null) ? fromPos.top : o.y;
+    var chipTop = (fromPos && fromPos.top != null) ? fromPos.top : o.y;
     var roomRight = Math.max(200, window.innerWidth - 8 - left);
     var want = entryPanelW();
     if (fromPos && fromPos.width) want = Math.max(want, fromPos.width);
@@ -687,10 +687,17 @@
     elm.style.width = want + 'px';
     elm.style.left = left + 'px';
     elm.style.right = 'auto';
-    if (top + 96 > window.innerHeight - 8) top = Math.max(8, o.sel.top - 96);
+    elm.style.visibility = 'hidden';
+    elm.style.top = '0px';
+    var chipsRow = elm.querySelector('.lui-chips-row');
+    var top = chipsRow ? (chipTop - chipsRow.offsetTop) : chipTop;
     if (top < 8) top = 8;
+    if (top + elm.offsetHeight > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - 8 - (elm.offsetHeight || 96));
+    }
     elm.style.top = top + 'px';
-    lastEntryPos = { left: left, top: top, width: want, anchorRight: left + want, mode: 'full', pinRight: false };
+    elm.style.visibility = 'visible';
+    lastEntryPos = { left: left, top: chipTop, width: want, anchorRight: left + want, mode: 'full', pinRight: false };
     return true;
   }
   function panelPosFromSelBR(sel, width) {
@@ -1348,15 +1355,26 @@
           '<div class="lui-frequent-menu" role="menu" hidden></div>' +
         '</div>'
       : '';
+    var plusBtn = etCells
+      ? '<div class="lui-bar-plus-wrap">' +
+          '<button type="button" class="lui-bar-plus" title="添加" aria-label="添加" aria-haspopup="menu" aria-expanded="false">' +
+            '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' +
+          '</button>' +
+          '<div class="lui-bar-plus-menu" role="menu" hidden>' +
+            '<button type="button" role="menuitem" data-plus="file">本地文件/云文档</button>' +
+          '</div>' +
+        '</div>'
+      : '';
     barEl = el(
       '<div class="lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + '">' +
         '<div class="lui-bar-card">' +
           (opts.onBack
             ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
             : '') +
+          plusBtn +
           '<textarea class="lui-bar-input" rows="1" placeholder="' + esc(placeholderFor(ctx)) + '" spellcheck="false"></textarea>' +
           frequentBtn +
-          '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>' +
+          '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" hidden disabled>' + icon('paper_plane', 16) + '</button>' +
         '</div>' +
         (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
       '</div>');
@@ -1368,6 +1386,12 @@
 
     var input = barEl.querySelector('.lui-bar-input');
     var sendBtn = barEl.querySelector('.lui-bar-send');
+    function syncSendVisible() {
+      var has = !!String(input.value || '').trim();
+      sendBtn.disabled = !has;
+      if (has) sendBtn.removeAttribute('hidden');
+      else sendBtn.setAttribute('hidden', '');
+    }
     if (ctx.type === 'cursor' && cur.tab.type === 'wps' && ctx.rect) {
       caretEl = el('<span class="lui-caret-blink"></span>');
       caretEl.style.left = ctx.rect.left + 'px';
@@ -1378,14 +1402,15 @@
     var draft = cur.tab.type === 'et' && cur.tab.doc.etAiDraft && cur.tab.doc.etAiDraft.key === etContextKey(ctx)
       ? cur.tab.doc.etAiDraft.text : '';
     input.value = prefill || draft || '';
-    sendBtn.disabled = !input.value.trim();
+    syncSendVisible();
     autoGrowInput(input);
     input.focus();
-    input.select();
+    if (input.value) input.setSelectionRange(input.value.length, input.value.length);
+    else input.select();
 
     var backBtn = barEl.querySelector('.lui-bar-back');
     if (backBtn) backBtn.addEventListener('click', function () { closeBar(); opts.onBack(); });
-    input.addEventListener('input', function () { sendBtn.disabled = !input.value.trim(); autoGrowInput(input); });
+    input.addEventListener('input', function () { syncSendVisible(); autoGrowInput(input); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && input.value.trim()) {
         e.preventDefault();
@@ -1396,9 +1421,37 @@
       }
     });
     sendBtn.addEventListener('click', function () { if (input.value.trim()) submit(ctx, input.value.trim()); });
+    wirePlusMenu(barEl);
 
-    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn);
+    if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn, syncSendVisible);
     wireFrequentMenu(barEl, input, sendBtn);
+  }
+
+  function wirePlusMenu(root) {
+    var wrap = root.querySelector('.lui-bar-plus-wrap');
+    if (!wrap) return;
+    var btn = wrap.querySelector('.lui-bar-plus');
+    var menu = wrap.querySelector('.lui-bar-plus-menu');
+    function closePlus() {
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (menu.hidden) {
+        menu.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+      } else closePlus();
+    });
+    menu.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closePlus();
+      toastLite('Demo：附件入口示意');
+    });
+    document.addEventListener('mousedown', function onDoc(e) {
+      if (!root.isConnected) { document.removeEventListener('mousedown', onDoc); return; }
+      if (!wrap.contains(e.target)) closePlus();
+    });
   }
 
   /* ── 常用 = 用户收藏（单列表）──
@@ -1550,13 +1603,15 @@
     return '';
   }
 
-  function paintChips(box, chips, ctx, input, sendBtn) {
-    /* 推荐 chip 不挂收藏：常用只存用户自己的指令，写入口在侧栏气泡 */
+  function paintChips(box, chips, ctx, input, sendBtn, syncSend) {
+    /* S2 对齐现网：chip 只出文案，不挂「建表/填表/样式」分类字；类型仅 data-type 供弱样式 */
+    function afterFill() {
+      if (syncSend) syncSend();
+      else sendBtn.disabled = !String(input.value || '').trim();
+    }
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
-      var tag = contentTypeTag(c.contentType);
       return '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
-        (tag ? '<span class="lui-chip-tag">' + esc(tag) + '</span>' : '') +
         '<span class="lui-chip-label">' + esc(c.label) + '</span></button>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
@@ -1568,12 +1623,9 @@
         if (oldSubs) oldSubs.remove();
         box.classList.remove('is-sub');
 
-        /* 模板/样式/格式/建表：写入类型说明，不假装成一条编辑指令 */
         if (chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
-          var typed = '【' + (contentTypeTag(chip.contentType) || '推荐') + '】' + chip.label +
-            (chip.desc ? ' · ' + chip.desc : '');
-          input.value = chip.prompt || typed;
-          sendBtn.disabled = !String(input.value || '').trim();
+          input.value = chip.prompt || chip.label;
+          afterFill();
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
           return;
@@ -1581,7 +1633,7 @@
 
         var prompt = chip.prompt || chip.label;
         input.value = prompt;
-        sendBtn.disabled = false;
+        afterFill();
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
         if (!chip.subs || !chip.subs.length) return;
@@ -1600,6 +1652,7 @@
               ? (prompt.replace(/[，,]\s*$/, '') + '，' + s)
               : (s.prompt || (prompt.replace(/[，,]\s*$/, '') + '，' + (s.label || '')));
             input.value = filled;
+            afterFill();
             Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (x) { x.classList.remove('is-open'); });
             subEl.classList.add('is-open');
             input.focus();
@@ -1610,7 +1663,7 @@
     });
     var chipEls = box.querySelectorAll('.lui-chip');
     if (chipEls.length) chipEls[chipEls.length - 1].addEventListener('keydown', function (e) {
-      if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); sendBtn.focus(); }
+      if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!sendBtn.hidden) sendBtn.focus(); }
     });
   }
 

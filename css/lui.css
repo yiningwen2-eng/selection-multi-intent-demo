@@ -219,6 +219,26 @@
   border-radius: var(--kd-border-radius-circle);
   box-shadow: var(--kd-box-shadow-large);
 }
+/* 现网 +：附件/云文档入口 */
+.lui-bar-plus-wrap { position: relative; flex-shrink: 0; align-self: center; }
+.lui-bar-plus {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--kd-color-icon-secondary, #6b7280);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.lui-bar-plus:hover { background: var(--kd-color-state-hover, #f3f4f6); color: var(--kd-color-icon-primary, #111); }
+.lui-bar-plus-menu {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 3;
+  min-width: 160px; padding: 4px; border-radius: 8px;
+  background: #fff; border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+}
+.lui-bar-plus-menu button {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #1f2937; cursor: pointer;
+}
+.lui-bar-plus-menu button:hover { background: #edf4ff; }
+.lui-bar-send[hidden] { display: none !important; }
 /* 补充要求形态：最左返回按钮（回决策条） */
 .lui-bar-back {
   width: 24px; height: 24px; flex-shrink: 0;
