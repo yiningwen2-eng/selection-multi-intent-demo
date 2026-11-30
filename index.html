@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="css/lui.css?v=20261130-confirm">
   <style>
     .demo-guide{
-      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:400px;
+      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:380px;
       background:rgba(17,24,39,.94);color:#fff;border-radius:10px;padding:10px 12px;
       font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
       box-shadow:0 8px 24px rgba(0,0,0,.2);
@@ -51,20 +51,20 @@
 </head>
 <body>
   <div class="demo-guide" id="demoGuide">
-    <b>选区多意图推荐 · 现行确认路径 = A</b>
+    <b>选区多意图推荐 · 确认清单主路径 = A</b>
     <label>交互方案
       <select id="demoVariant" aria-label="交互方案">
-        <option value="A">A 松手直接短指令（现行）</option>
+        <option value="A">A 松手→直接短指令（主路径）</option>
         <option value="B">B 短指令常驻不收回</option>
-        <option value="C">C 仅 icon · hover 才出</option>
-        <option value="D">D 旧现网感：先 icon 再延展</option>
+        <option value="C">C 先 icon · hover 才出（对照）</option>
+        <option value="D">D 先 icon 再延展（旧对照）</option>
       </select>
     </label>
     <div class="var-desc" id="demoVariantDesc"></div>
     <div class="muted" style="margin-top:8px">
-      打开「费用台账」样张 → 框选一块数据。<br>
-      A：不先出 icon，直接短指令 → 约 5s 收成 icon → hover 再出；点短指令/「输入」进完整框（级联置入不直发）。<br>
-      换选区看推荐差：表头行 / 列头 / 行号 / 合计公式格 / 空白区 / 明细块
+      A：框选明细 → 选区下方出短指令（不闪 icon）→ 约 5s 收为 icon → 点「输入」进完整态。<br>
+      完整态沿用现网：占位「说说你想怎么处理这块数据」+ 一级 chip + 点开二级级联置入（不直发）。<br>
+      换选区试：框选明细块 / 点列头 / 点行号 / 框空白或表头行 — S1 短标题会变。
     </div>
   </div>
   <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
@@ -97,10 +97,10 @@
   <script>
     (function () {
       var DESCS = {
-        A: '确认路径：框选→直接短指令（不先闪 icon）→约5s收成 icon→hover 再出。完整框≈现网（置入不直发+级联）。',
-        B: '框选后直接出短指令并常驻，本选区不收回。',
-        C: '只出 icon；hover 才展开短指令（唯一先出图标的方案）。',
-        D: '对照旧方案：先出 icon 再延展，会闪一下。'
+        A: '确认清单主路径：松手直接 S1；收回落 S0；点开 S2=现网完整框+级联。',
+        B: '短指令常驻，本选区不自动收回。',
+        C: '对照：先出 icon，hover 才出短指令。',
+        D: '对照旧：先 icon 再延展，会闪一下。'
       };
       var sel = document.getElementById('demoVariant');
       var desc = document.getElementById('demoVariantDesc');

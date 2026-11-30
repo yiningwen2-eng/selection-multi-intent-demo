@@ -304,6 +304,86 @@
     }
   }
 
+  /* 现网推荐规则 · 一级+二级级联（S2 完整态沿用；S1 只用短标题） */
+  function geomCascadeChips(shape, ctx) {
+    var sub = function (label, prompt) { return { label: label, prompt: prompt }; };
+    var tidy2d = {
+      label: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据',
+      subs: [
+        sub('批量修改', '帮我整理选中的数据，按【规则】批量修改，其他内容不变。'),
+        sub('录入匹配项', '帮我整理选中的数据，根据【对应关系】，填充到目标列，匹配不到留空。'),
+        sub('删除清理', '帮我整理选中的数据，删除重复、空白或不需要的内容，保留有效数据。')
+      ]
+    };
+    var calc = {
+      label: '计算分析', contentType: 'instruction', prompt: '分析这部分数据',
+      subs: [
+        sub('汇总统计', '分析这部分数据，按【分类】汇总【数量/金额】，并计算合计和占比'),
+        sub('对比变化', '分析这部分数据，对比【两组数据/时间段】，找出主要差异和变化'),
+        sub('计算结果', '分析这部分数据，根据【计算规则】生成公式，并填入对应列')
+      ]
+    };
+    var beautify = {
+      label: '美化表格', contentType: 'style', prompt: '美化选中区域',
+      subs: [
+        sub('统一样式', '美化选中区域，同类内容的字体、颜色、边框、对齐保持一致。'),
+        sub('打印适配', '美化选中区域，完整清晰地打印在一页内')
+      ]
+    };
+    var tidyCol = {
+      label: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据',
+      subs: [
+        sub('批量修改', '帮我整理选中的数据，按【规则】批量修改，其他内容不变'),
+        sub('删除清理', '帮我整理选中的数据，删除重复、空白或不需要的内容，保留有效数据'),
+        sub('录入匹配项', '帮我整理选中的数据，根据【对应关系】，填充到目标列，匹配不到留空')
+      ]
+    };
+    var mark = {
+      label: '标记高亮', contentType: 'format', prompt: '按条件标记数据',
+      subs: [
+        sub('标记重复项', '按条件标记数据，找出选中区域中的重复数据并突出显示'),
+        sub('标记异常值', '按条件标记数据，找出明显异常的数据并突出显示')
+      ]
+    };
+    var tidyRow = {
+      label: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据',
+      subs: [
+        sub('插入新行', '帮我整理选中的数据，按【规则】插入新行，新行复制原始行的内容'),
+        sub('删除清理', '帮我整理选中的数据，删除重复、空白或不需要的行'),
+        sub('调整行顺序', '帮我整理选中的数据，按【规则】调整顺序')
+      ]
+    };
+    var fmtRow = {
+      label: '调整格式', contentType: 'format', prompt: '调整选中区域的格式，不改变数据',
+      subs: [
+        sub('调整行高', '调整选中区域的格式，不改变数据，使行高适应内容'),
+        sub('套用格式', '调整选中区域的格式，不改变数据，将选中行的格式套用到【目标行】')
+      ]
+    };
+    if (shape === 'whole_col' || shape === 'numeric_col' || shape === 'text_col') {
+      return [tidyCol, mark, calc];
+    }
+    if (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row') {
+      return [tidyRow, mark, fmtRow];
+    }
+    if (shape === 'empty_block' || shape === 'header_only') {
+      var boost = [];
+      if (SHORT_CMDS.fill) boost.push({ label: SHORT_CMDS.fill.title, prompt: SHORT_CMDS.fill.prompt, contentType: 'fill' });
+      if (SHORT_CMDS.template) boost.push({ label: SHORT_CMDS.template.title, prompt: SHORT_CMDS.template.prompt, contentType: 'template' });
+      if (SHORT_CMDS.clone) boost.push({ label: SHORT_CMDS.clone.title, prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table' });
+      return boost.concat([beautify, tidy2d]).slice(0, 4);
+    }
+    if (shape === 'formula_block') {
+      return [calc, {
+        label: '解释公式', contentType: 'instruction', prompt: SHORT_CMDS.explain_fx.prompt
+      }, {
+        label: '转成数字', contentType: 'instruction', prompt: SHORT_CMDS.to_num.prompt
+      }];
+    }
+    /* 二维明细默认 = 现网 2d 三件套 */
+    return [tidy2d, calc, beautify];
+  }
+
   function recPoolForContext(ctx) {
     if (cur.tab.type !== 'et' || ctx.type !== 'cells') {
       var legacy = ((CHIPS[cur.tab.type] || {})[ctx.type] || (CHIPS[cur.tab.type] || {}).cursor) || [];
@@ -311,40 +391,17 @@
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
     var lite = shortCmds(liteIdsForShape(shape, ctx));
-    var full = lite.map(function (it) {
+    /* S2：现网几何级联为主；条件升权项插在空/表头等场景 */
+    var full = geomCascadeChips(shape, ctx).map(function (c) {
       return {
-        label: it.title,
-        prompt: it.prompt,
-        contentType: it.contentType,
+        label: c.label,
+        prompt: c.prompt,
+        contentType: c.contentType || 'instruction',
         action: 'fill_prompt',
-        desc: it.prompt
+        desc: c.prompt,
+        subs: c.subs || null
       };
     });
-    /* 完整态延伸：同 shape 补 1～2 条；建表只在结构可复用时出现 */
-    function pushCmd(id) {
-      var s = SHORT_CMDS[id];
-      if (!s) return;
-      full.push({ label: s.title, prompt: s.prompt, contentType: s.contentType, action: 'fill_prompt', desc: s.prompt });
-    }
-    if (shape === 'header_only' || shape === 'empty_block') {
-      pushCmd('template');
-    } else if (shape === 'formula_block') {
-      pushCmd('col_sum');
-      pushCmd('fix_fx');
-    } else if (shape === 'text_col') {
-      pushCmd('batch_edit');
-      pushCmd('classify');
-    } else if (shape === 'numeric_col' || shape === 'whole_col') {
-      pushCmd('sort_filter');
-      pushCmd('chart');
-    } else if (shape === 'data_block' || shape === 'header_with_body') {
-      pushCmd('sort_filter');
-      pushCmd('chart');
-      if (ctx && ctx.headerLike) pushCmd('clone');
-    } else if (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row') {
-      pushCmd('row_to_col');
-      pushCmd('batch_edit');
-    }
     return { lite: lite, full: full, shape: shape };
   }
 
@@ -493,11 +550,19 @@
     }
     if (!cell) return;
     var rect = cell.getBoundingClientRect();
+    /* 与现网一致：入口锚在选区下方偏左（用整块选区 rect，不只右下角格） */
+    var selRect = rect;
+    if (tab.type === 'et') {
+      var etCtx0 = Editors.getContext(tab);
+      if (etCtx0 && etCtx0.rect) selRect = etCtx0.rect;
+    }
     tblBtnEl = el('<div class="lui-tbl-btn' + (tab.type === 'et' ? ' lui-et-tbl-btn' : '') + '">' + (tab.type === 'et' ? etIconEntryHtml() : aiEntryHtml()) + '</div>');
     document.body.appendChild(tblBtnEl);
-    tblBtnEl.style.left = Math.max(8, Math.min(rect.right + 6, window.innerWidth - tblBtnEl.offsetWidth - 8)) + 'px';
-    var entryTop = rect.bottom + 6;
-    if (entryTop + tblBtnEl.offsetHeight > window.innerHeight - 8) entryTop = rect.top - tblBtnEl.offsetHeight - 6;
+    var panelW = entryPanelW();
+    var anchorLeft = Math.max(8, Math.min(selRect.left, window.innerWidth - panelW - 8));
+    var entryTop = selRect.bottom + 8;
+    if (entryTop + 48 > window.innerHeight - 8) entryTop = Math.max(8, selRect.top - 48);
+    tblBtnEl.style.left = anchorLeft + 'px';
     tblBtnEl.style.top = Math.max(8, Math.min(entryTop, window.innerHeight - tblBtnEl.offsetHeight - 8)) + 'px';
     tblBtnEl.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 不塌选区
     if (tab.type === 'et') setupEtEntryHover(tblBtnEl.querySelector('.lui-et-entry'));
@@ -511,16 +576,12 @@
         : (Editors.getContext(tab) || fallbackCtx());
       openBar(ctx, ''); // 点 icon → 完整输入+推荐+常用/收藏
     });
-    /* A/B：不出 icon，直接短指令（避免图标↔指令闪动）；C 才先出 icon；D 旧延展对照 */
+    /* 确认清单主路径 A/B：松手不开场 icon，直接短指令；C/D 才先见 icon */
     if (tab.type === 'et') {
       var vEntry = demoVariant();
+      lastEntryPos = { left: anchorLeft, top: entryTop, width: panelW };
       if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
-        lastEntryPos = {
-          left: parseFloat(tblBtnEl.style.left) || 8,
-          top: parseFloat(tblBtnEl.style.top) || 8,
-          width: entryPanelW()
-        };
       }
       scheduleDwellLite(tab);
     }
@@ -1296,17 +1357,22 @@
         sendBtn.disabled = false;
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
-        if (!chip.subs) return;
+        if (!chip.subs || !chip.subs.length) return;
         box.classList.add('is-sub');
         box.insertAdjacentHTML('beforeend', '<div class="lui-sub-list">' +
-          chip.subs.map(function (s) {
-            return '<button type="button" class="lui-sub-chip" data-s="' + esc(s) + '">' +
-              icon('arrow_right_up', 12) + esc(s) + '</button>';
+          chip.subs.map(function (s, si) {
+            var lab = typeof s === 'string' ? s : (s.label || '');
+            return '<button type="button" class="lui-sub-chip" data-si="' + si + '">' +
+              icon('arrow_right_up', 12) + esc(lab) + '</button>';
           }).join('') + '</div>');
         Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (subEl) {
           subEl.addEventListener('click', function () {
-            var base = prompt.replace(/[，,]\s*$/, '');
-            input.value = base + '，' + subEl.getAttribute('data-s');
+            var si = +subEl.getAttribute('data-si');
+            var s = chip.subs[si];
+            var filled = typeof s === 'string'
+              ? (prompt.replace(/[，,]\s*$/, '') + '，' + s)
+              : (s.prompt || (prompt.replace(/[，,]\s*$/, '') + '，' + (s.label || '')));
+            input.value = filled;
             Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (x) { x.classList.remove('is-open'); });
             subEl.classList.add('is-open');
             input.focus();
