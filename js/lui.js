@@ -1195,23 +1195,14 @@
     closeLiteRec(false, true);
     var chips = opts.bare ? null : chipsForContext(ctx);
     if (chips && !chips.length) chips = null;
+    /* 完整态对齐现网：无设置齿轮。关入口只走 S0 tip。常用=个人资产，见 loadFrequentStore */
     var showFrequent = cur.tab.type === 'et' && ctx.type === 'cells' && !opts.bare;
-    var etSettingsButton = cur.tab.type === 'et'
-      ? '<button type="button" class="lui-bar-settings" aria-label="WPS AI 设置">' + icon('setup', 16) + '</button>' : '';
     var frequentBtn = showFrequent
       ? '<div class="lui-bar-frequent-wrap">' +
-          '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="常用指令">' +
+          '<button type="button" class="lui-bar-frequent" aria-haspopup="menu" aria-expanded="false" title="我的常用与收藏">' +
             '常用' + icon('arrow_down_s', 12) +
           '</button>' +
-          '<div class="lui-frequent-menu" role="menu" hidden>' +
-            '<div class="lui-frequent-sec">常用</div>' +
-            '<button type="button" class="lui-frequent-item" data-p="帮我整理选中的数据">整理选中数据</button>' +
-            '<button type="button" class="lui-frequent-item" data-p="按条件标记数据，找出选中区域中的异常值并突出显示">按条件高亮异常</button>' +
-            '<button type="button" class="lui-frequent-item" data-p="对选中列做汇总统计，给出合计与均值">汇总本列数值</button>' +
-            '<div class="lui-frequent-sec">收藏</div>' +
-            '<button type="button" class="lui-frequent-item" data-p="【模板】费用台账模板">套用费用台账模板</button>' +
-            '<button type="button" class="lui-frequent-item" data-p="【样式】表头强调样式 · 加粗表头、冻结首行">表头强调样式</button>' +
-          '</div>' +
+          '<div class="lui-frequent-menu" role="menu" hidden></div>' +
         '</div>'
       : '';
     barEl = el(
@@ -1224,7 +1215,7 @@
           frequentBtn +
           '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" disabled>' + icon('paper_plane', 16) + '</button>' +
         '</div>' +
-        (chips || etSettingsButton ? '<div class="lui-chips-row">' + (chips ? '<div class="lui-chips"></div>' : '<div></div>') + etSettingsButton + '</div>' : '') +
+        (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
       '</div>');
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
@@ -1265,13 +1256,106 @@
 
     if (chips) paintChips(barEl.querySelector('.lui-chips'), chips, ctx, input, sendBtn);
     wireFrequentMenu(barEl, input, sendBtn);
-    var settingsBtn = barEl.querySelector('.lui-bar-settings');
-    if (settingsBtn) {
-      setupEtSettingsHover(settingsBtn);
-      settingsBtn.addEventListener('click', showEtSettings);
-    }
   }
 
+  /* ── 常用 / 收藏：个人资产，与场景推荐分区 ──
+     最近常用：本入口发送成功后自动记入（按文案去重计次，最多 8）
+     收藏：用户对场景 chip / 当前输入主动收藏（最多 8）
+     点击只置入，不直发；空态说明如何产生，禁止写死假模板当能力 */
+  var FREQ_STORE_KEY = 'lui_et_frequent_v1';
+  function loadFrequentStore() {
+    try {
+      var raw = localStorage.getItem(FREQ_STORE_KEY);
+      var o = raw ? JSON.parse(raw) : null;
+      if (!o || typeof o !== 'object') return { recent: [], fav: [] };
+      return {
+        recent: Array.isArray(o.recent) ? o.recent : [],
+        fav: Array.isArray(o.fav) ? o.fav : []
+      };
+    } catch (e) { return { recent: [], fav: [] }; }
+  }
+  function saveFrequentStore(store) {
+    try { localStorage.setItem(FREQ_STORE_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+  function shortLabelFromPrompt(p) {
+    var t = String(p || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= 18) return t;
+    return t.slice(0, 18) + '…';
+  }
+  function recordFrequentSend(prompt) {
+    var text = String(prompt || '').trim();
+    if (!text || text.length < 2) return;
+    var store = loadFrequentStore();
+    var i, hit = -1;
+    for (i = 0; i < store.recent.length; i++) {
+      if (store.recent[i].prompt === text) { hit = i; break; }
+    }
+    if (hit >= 0) {
+      store.recent[hit].count = (store.recent[hit].count || 1) + 1;
+      store.recent[hit].ts = Date.now();
+      var row = store.recent.splice(hit, 1)[0];
+      store.recent.unshift(row);
+    } else {
+      store.recent.unshift({ prompt: text, label: shortLabelFromPrompt(text), count: 1, ts: Date.now() });
+    }
+    store.recent = store.recent.slice(0, 8);
+    saveFrequentStore(store);
+  }
+  function isFavorited(prompt) {
+    var text = String(prompt || '').trim();
+    var store = loadFrequentStore();
+    return store.fav.some(function (x) { return x.prompt === text; });
+  }
+  function toggleFavorite(prompt, label) {
+    var text = String(prompt || '').trim();
+    if (!text) return false;
+    var store = loadFrequentStore();
+    var i, hit = -1;
+    for (i = 0; i < store.fav.length; i++) {
+      if (store.fav[i].prompt === text) { hit = i; break; }
+    }
+    if (hit >= 0) {
+      store.fav.splice(hit, 1);
+      saveFrequentStore(store);
+      return false;
+    }
+    store.fav.unshift({
+      prompt: text,
+      label: label || shortLabelFromPrompt(text),
+      ts: Date.now()
+    });
+    store.fav = store.fav.slice(0, 8);
+    saveFrequentStore(store);
+    return true;
+  }
+  function renderFrequentMenuHtml() {
+    var store = loadFrequentStore();
+    var html = '';
+    html += '<div class="lui-frequent-sec">最近常用</div>';
+    if (!store.recent.length) {
+      html += '<div class="lui-frequent-empty">发送成功后，重复使用的指令会出现在这里</div>';
+    } else {
+      store.recent.forEach(function (it, idx) {
+        html += '<button type="button" class="lui-frequent-item" data-kind="recent" data-i="' + idx + '" title="' + esc(it.prompt) + '">' +
+          '<span class="lui-frequent-item-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' +
+          (it.count > 1 ? '<span class="lui-frequent-item-meta">' + it.count + '次</span>' : '') +
+          '</button>';
+      });
+    }
+    html += '<div class="lui-frequent-sec">收藏</div>';
+    if (!store.fav.length) {
+      html += '<div class="lui-frequent-empty">点场景推荐旁的 ★ 收藏；收藏与当前选区无关，跨表可复用</div>';
+    } else {
+      store.fav.forEach(function (it, idx) {
+        html += '<button type="button" class="lui-frequent-item" data-kind="fav" data-i="' + idx + '" title="' + esc(it.prompt) + '">' +
+          '<span class="lui-frequent-item-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' +
+          '<span class="lui-frequent-unfav" data-unfav="' + idx + '" title="取消收藏">×</span>' +
+          '</button>';
+      });
+    }
+    html += '<div class="lui-frequent-foot">与下方场景推荐分区：常用=我的资产 · 场景=当前选区建议</div>';
+    return html;
+  }
   function wireFrequentMenu(root, input, sendBtn) {
     var wrap = root.querySelector('.lui-bar-frequent-wrap');
     if (!wrap) return;
@@ -1282,23 +1366,48 @@
       btn.setAttribute('aria-expanded', 'false');
       wrap.classList.remove('is-open');
     }
+    function fillFromItem(prompt) {
+      input.value = prompt || '';
+      sendBtn.disabled = !input.value.trim();
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      closeMenu();
+    }
+    function bindMenuItems() {
+      Array.prototype.forEach.call(menu.querySelectorAll('.lui-frequent-item'), function (item) {
+        item.addEventListener('click', function (e) {
+          if (e.target && e.target.getAttribute('data-unfav') != null) return;
+          var kind = item.getAttribute('data-kind');
+          var i = +item.getAttribute('data-i');
+          var store = loadFrequentStore();
+          var row = kind === 'fav' ? store.fav[i] : store.recent[i];
+          if (row) fillFromItem(row.prompt);
+        });
+      });
+      Array.prototype.forEach.call(menu.querySelectorAll('[data-unfav]'), function (x) {
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var store = loadFrequentStore();
+          var i = +x.getAttribute('data-unfav');
+          if (store.fav[i]) {
+            store.fav.splice(i, 1);
+            saveFrequentStore(store);
+            menu.innerHTML = renderFrequentMenuHtml();
+            bindMenuItems();
+          }
+        });
+      });
+    }
     function openMenu() {
+      menu.innerHTML = renderFrequentMenuHtml();
       menu.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
       wrap.classList.add('is-open');
+      bindMenuItems();
     }
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
       if (menu.hidden) openMenu(); else closeMenu();
-    });
-    Array.prototype.forEach.call(menu.querySelectorAll('.lui-frequent-item'), function (item) {
-      item.addEventListener('click', function () {
-        input.value = item.getAttribute('data-p') || item.textContent;
-        sendBtn.disabled = !input.value.trim();
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-        closeMenu();
-      });
     });
     document.addEventListener('mousedown', function onDoc(e) {
       if (!root.isConnected) { document.removeEventListener('mousedown', onDoc); return; }
@@ -1327,11 +1436,27 @@
   function paintChips(box, chips, ctx, input, sendBtn) {
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
       var tag = contentTypeTag(c.contentType);
-      return '<button type="button" class="lui-chip" data-i="' + i + '"' +
+      var favOn = isFavorited(c.prompt || c.label);
+      return '<span class="lui-chip-wrap">' +
+        '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
         (tag ? '<span class="lui-chip-tag">' + esc(tag) + '</span>' : '') +
-        '<span class="lui-chip-label">' + esc(c.label) + '</span></button>';
+        '<span class="lui-chip-label">' + esc(c.label) + '</span></button>' +
+        '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-fav-i="' + i + '" title="' +
+          (favOn ? '取消收藏' : '收藏到「常用」') + '" aria-label="收藏">' + (favOn ? '★' : '☆') + '</button>' +
+        '</span>';
     }).join('') + '</div>';
+    Array.prototype.forEach.call(box.querySelectorAll('.lui-chip-fav'), function (favEl) {
+      favEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var chip = chips[+favEl.getAttribute('data-fav-i')];
+        var p = chip.prompt || chip.label;
+        var on = toggleFavorite(p, chip.label);
+        favEl.classList.toggle('is-on', on);
+        favEl.textContent = on ? '★' : '☆';
+        favEl.title = on ? '取消收藏' : '收藏到「常用」';
+      });
+    });
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
       chipEl.addEventListener('click', function () {
         var chip = chips[+chipEl.getAttribute('data-i')];
@@ -1342,7 +1467,7 @@
         box.classList.remove('is-sub');
 
         /* 模板/样式/格式/建表：写入类型说明，不假装成一条编辑指令 */
-        if (chip.contentType && chip.contentType !== 'instruction') {
+        if (chip.contentType && chip.contentType !== 'instruction' && !(chip.subs && chip.subs.length)) {
           var typed = '【' + (contentTypeTag(chip.contentType) || '推荐') + '】' + chip.label +
             (chip.desc ? ' · ' + chip.desc : '');
           input.value = chip.prompt || typed;
@@ -1362,8 +1487,14 @@
         box.insertAdjacentHTML('beforeend', '<div class="lui-sub-list">' +
           chip.subs.map(function (s, si) {
             var lab = typeof s === 'string' ? s : (s.label || '');
-            return '<button type="button" class="lui-sub-chip" data-si="' + si + '">' +
-              icon('arrow_right_up', 12) + esc(lab) + '</button>';
+            var sp = typeof s === 'string' ? null : (s.prompt || '');
+            var favOn = sp ? isFavorited(sp) : false;
+            return '<span class="lui-sub-wrap">' +
+              '<button type="button" class="lui-sub-chip" data-si="' + si + '">' +
+              icon('arrow_right_up', 12) + esc(lab) + '</button>' +
+              (sp ? '<button type="button" class="lui-chip-fav' + (favOn ? ' is-on' : '') + '" data-sub-fav="' + si + '" title="收藏">' +
+                (favOn ? '★' : '☆') + '</button>' : '') +
+              '</span>';
           }).join('') + '</div>');
         Array.prototype.forEach.call(box.querySelectorAll('.lui-sub-chip'), function (subEl) {
           subEl.addEventListener('click', function () {
@@ -1377,6 +1508,17 @@
             subEl.classList.add('is-open');
             input.focus();
             input.setSelectionRange(input.value.length, input.value.length);
+          });
+        });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-sub-fav]'), function (favEl) {
+          favEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var si = +favEl.getAttribute('data-sub-fav');
+            var s = chip.subs[si];
+            if (typeof s === 'string') return;
+            var on = toggleFavorite(s.prompt, s.label);
+            favEl.classList.toggle('is-on', on);
+            favEl.textContent = on ? '★' : '☆';
           });
         });
       });
@@ -1394,6 +1536,7 @@
     if (submitTab && submitTab.type === 'et') {
       submitTab.doc.etAiSentKey = etContextKey(ctx);
       submitTab.doc.etAiDraft = null;
+      recordFrequentSend(text);
     }
     closeFloats('send'); // 含 closeBar → 还原 .lui-keep-sel
     if (!text || !cur) return;
