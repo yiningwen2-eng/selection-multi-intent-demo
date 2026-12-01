@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN" data-theme="light" data-platform="web">
 <head>
 <meta charset="UTF-8">
@@ -13,33 +13,44 @@
 <!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261130-fav1">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261201-guide1">
+  <link rel="stylesheet" href="css/lui.css?v=20261201-guide2">
   <style>
-    /* 顶栏说明：避开画布，跟壳背景同色，不抢视线 */
+    /* 文档流顶条：占高度、不 fixed，不盖菜单/画布 */
+    body{display:flex;flex-direction:column}
+    #view-home,#view-editor{flex:1;min-height:0;height:auto!important}
     .demo-guide{
-      position:fixed;top:6px;right:12px;left:auto;bottom:auto;z-index:9999;
-      max-width:min(420px, calc(100vw - 24px));
+      flex:0 0 auto;position:relative;z-index:1;
+      display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+      padding:4px 12px;margin:0;max-width:none;width:100%;box-sizing:border-box;
       background:var(--kd-color-background-frame, #f0f1f2);
       color:var(--kd-color-text-secondary, #5f6368);
-      border:1px solid var(--kd-color-line-light, #e5e7eb);
-      border-radius:8px;padding:8px 10px;
-      font:12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      border:0;border-bottom:1px solid var(--kd-color-line-light, #e5e7eb);
+      border-radius:0;
+      font:12px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
       box-shadow:none;
     }
     .demo-guide b{
-      display:block;margin-bottom:2px;font-size:12px;font-weight:600;
+      display:inline;margin:0;font-size:12px;font-weight:600;white-space:nowrap;
       color:var(--kd-color-text-primary, #1f2329);
     }
-    .demo-guide .muted{color:var(--kd-color-text-tertiary, #8a8f99)}
-    .demo-guide label{display:flex;align-items:center;gap:8px;margin:6px 0 4px;color:inherit}
+    .demo-guide label{display:inline-flex;align-items:center;gap:6px;margin:0;color:inherit;white-space:nowrap}
     .demo-guide select{
-      flex:1;min-width:0;height:26px;border-radius:6px;
+      width:auto;min-width:180px;max-width:260px;height:24px;border-radius:4px;
       border:1px solid var(--kd-color-line-regular, #d0d3d9);
       background:var(--kd-color-fill-base, #fff);
       color:var(--kd-color-text-primary, #1f2329);
-      padding:0 8px;font-size:12px;
+      padding:0 6px;font-size:12px;
     }
-    .demo-guide .var-desc{margin-top:2px;color:var(--kd-color-text-secondary, #5f6368)}
+    .demo-guide .var-desc{flex:1;min-width:160px;margin:0;color:var(--kd-color-text-tertiary, #8a8f99);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .demo-guide details{margin-left:auto}
+    .demo-guide summary{
+      cursor:pointer;list-style:none;color:var(--kd-color-text-tertiary, #8a8f99);user-select:none;
+    }
+    .demo-guide summary::-webkit-details-marker{display:none}
+    .demo-guide .muted{
+      margin-top:4px;padding:6px 0 2px;max-width:720px;
+      color:var(--kd-color-text-tertiary, #8a8f99);white-space:normal;
+    }
   </style>
   <script>
     (function () {
@@ -72,11 +83,14 @@
       </select>
     </label>
     <div class="var-desc" id="demoVariantDesc"></div>
-    <div class="muted" style="margin-top:8px">
-      A：框选明细 → 选区右下角外侧出短指令（logo 钉角点，不闪 icon）→ 约 5s 收为 icon → 点「输入」进完整态。<br>
-      完整态：占位「说说你想怎么处理这块数据」+ 与 S1 同批短推荐置入（不直发，无二级）。<br>
-      换选区试：框选明细块 / 点列头 / 点行号 / 框空白或表头行 — S1 短标题会变。
-    </div>
+    <details>
+      <summary>试法说明</summary>
+      <div class="muted">
+        A：框选明细 → 选区右下角外侧出短指令（logo 钉角点，不闪 icon）→ 约 5s 收为 icon → 点 logo 进完整态。<br>
+        完整态：占位「说说你想怎么处理这块数据」+ 与 S1 同批短推荐置入（不直发，无二级）。<br>
+        换选区试：框选明细块 / 点列头 / 点行号 / 框空白或表头行 — S1 短标题会变。
+      </div>
+    </details>
   </div>
   <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
   <div id="doc-tab-bar"></div>
