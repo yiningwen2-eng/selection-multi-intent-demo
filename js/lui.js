@@ -931,15 +931,13 @@
         '<div class="lui-lite-rec-items">' +
           pool.map(function (it, i) {
             var title = it.title || it.label || '';
-            var tip = it.prompt || title;
-            return '<button type="button" class="lui-lite-item is-short" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '" title="' + esc(tip) + '">' +
+            return '<button type="button" class="lui-lite-item is-short" data-i="' + i + '" data-type="' + esc(it.contentType || '') + '">' +
               '<span class="lui-lite-label">' + esc(title) + '</span>' +
             '</button>';
           }).join('') +
         '</div>' +
       '</div>');
     document.body.appendChild(liteRecEl);
-    /* 关键：logo 落在选区右下角外侧（图1），条随内容宽，不强制 520 */
     if (!placeLiteAtSelBR(liteRecEl, ctx)) {
       var ip = anchorIconAtSelBR(ctx);
       liteRecEl.style.right = 'auto';
@@ -949,6 +947,7 @@
     liteRecEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
     liteRecEl.addEventListener('mouseenter', pauseLiteCollapse);
     liteRecEl.addEventListener('mouseleave', function () {
+      closeChipPromptTip();
       if (!hoverTipEl) resumeLiteCollapse(tab, ctx);
       setTimeout(function () {
         if (hoverTipEl && !entryClusterHovered(tblBtnEl && tblBtnEl.querySelector('.lui-et-entry'))) closeHoverTip();
@@ -956,15 +955,22 @@
     });
     function goFull(pre) {
       markRecReady();
+      closeChipPromptTip();
       if (liteRecEl) syncEntryPosFrom(liteRecEl);
-      /* 不调用 captureEntryPos：它会按 520 重算，把 S1 实测宽高冲掉 */
       if (pre) adoptRecItem(ctx, pre, true);
       else openBar(ctx, '');
     }
     liteRecEl.querySelector('.lui-lite-logo').addEventListener('click', function () { goFull(null); });
     Array.prototype.forEach.call(liteRecEl.querySelectorAll('.lui-lite-item'), function (btn) {
+      var item = pool[+btn.getAttribute('data-i')];
+      var fullPrompt = (item && (item.prompt || item.title || item.label)) || '';
+      btn.addEventListener('mouseenter', function () {
+        pauseLiteCollapse();
+        showChipPromptTip(btn, fullPrompt);
+      });
+      btn.addEventListener('mouseleave', function () { closeChipPromptTip(); });
       btn.addEventListener('click', function () {
-        goFull(pool[+btn.getAttribute('data-i')]);
+        goFull(item);
       });
     });
     /* B 常驻不收回；其余方案展示后计时收回。悬停/读 tip 时暂停 */
@@ -1832,11 +1838,15 @@
     var btn = wrap.querySelector('.lui-bar-frequent');
     var menu = wrap.querySelector('.lui-frequent-menu');
     function closeMenu() {
+      clearFreqPreview();
       menu.hidden = true;
       btn.setAttribute('aria-expanded', 'false');
       wrap.classList.remove('is-open');
     }
     function fillFromItem(prompt) {
+      freqPreviewActive = false;
+      freqPreviewSaved = null;
+      input.classList.remove('is-chip-preview');
       input.value = prompt || '';
       if (sendBtn) {
         var has = !!input.value.trim();
@@ -1849,13 +1859,59 @@
       input.setSelectionRange(input.value.length, input.value.length);
       closeMenu();
     }
+    var freqPreviewSaved = null;
+    var freqPreviewActive = false;
+    function clearFreqPreview() {
+      if (!freqPreviewActive) return;
+      input.value = freqPreviewSaved != null ? freqPreviewSaved : '';
+      input.classList.remove('is-chip-preview');
+      freqPreviewActive = false;
+      freqPreviewSaved = null;
+      if (sendBtn) {
+        var has = !!String(input.value || '').trim();
+        sendBtn.disabled = !has;
+        if (has) sendBtn.removeAttribute('hidden');
+        else sendBtn.setAttribute('hidden', '');
+      }
+      autoGrowInput(input);
+    }
+    function showFreqPreview(text) {
+      if (!freqPreviewActive) {
+        freqPreviewSaved = input.value;
+        freqPreviewActive = true;
+      }
+      input.value = text || '';
+      input.classList.add('is-chip-preview');
+      autoGrowInput(input);
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.setAttribute('hidden', '');
+      }
+    }
     function bindMenuItems() {
       Array.prototype.forEach.call(menu.querySelectorAll('[data-cmd-id]'), function (item) {
+        item.addEventListener('mouseenter', function () {
+          var id = item.getAttribute('data-cmd-id');
+          var pinned = listPinnedCmds();
+          for (var i = 0; i < pinned.length; i++) {
+            if (pinned[i].id === id) {
+              showFreqPreview(pinned[i].prompt);
+              return;
+            }
+          }
+        });
+        item.addEventListener('mouseleave', function (e) {
+          if (e.relatedTarget && menu.contains(e.relatedTarget)) return;
+          clearFreqPreview();
+        });
         item.addEventListener('click', function () {
           var id = item.getAttribute('data-cmd-id');
           var pinned = listPinnedCmds();
           for (var i = 0; i < pinned.length; i++) {
             if (pinned[i].id === id) {
+              freqPreviewActive = false;
+              freqPreviewSaved = null;
+              input.classList.remove('is-chip-preview');
               fillFromItem(pinned[i].prompt);
               return;
             }
@@ -1919,10 +1975,38 @@
   }
 
   function paintChips(box, chips, ctx, input, sendBtn, syncSend) {
+    var previewSaved = null;
+    var previewActive = false;
     function afterFill() {
       if (syncSend) syncSend();
-      else sendBtn.disabled = !String(input.value || '').trim();
+      else {
+        var has = !!String(input.value || '').trim();
+        sendBtn.disabled = !has;
+        if (has) sendBtn.removeAttribute('hidden');
+        else sendBtn.setAttribute('hidden', '');
+      }
       autoGrowInput(input);
+    }
+    function clearInputPreview() {
+      if (!previewActive) return;
+      input.value = previewSaved != null ? previewSaved : '';
+      input.classList.remove('is-chip-preview');
+      previewActive = false;
+      previewSaved = null;
+      afterFill();
+    }
+    function showInputPreview(text) {
+      if (!previewActive) {
+        previewSaved = input.classList.contains('is-chip-preview') ? previewSaved : input.value;
+        previewActive = true;
+      }
+      input.value = text || '';
+      input.classList.add('is-chip-preview');
+      autoGrowInput(input);
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.setAttribute('hidden', '');
+      }
     }
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
       return '<button type="button" class="lui-chip" data-i="' + i + '"' +
@@ -1930,20 +2014,66 @@
         '<span class="lui-chip-label">' + esc(c.label) + '</span></button>';
     }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
+      chipEl.addEventListener('mouseenter', function () {
+        var chip = chips[+chipEl.getAttribute('data-i')];
+        showInputPreview(chip.prompt || chip.label || '');
+      });
+      chipEl.addEventListener('mouseleave', function (e) {
+        if (e.relatedTarget && box.contains(e.relatedTarget)) return;
+        clearInputPreview();
+      });
       chipEl.addEventListener('click', function () {
         var chip = chips[+chipEl.getAttribute('data-i')];
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
+        previewActive = false;
+        previewSaved = null;
+        input.classList.remove('is-chip-preview');
         input.value = chip.prompt || chip.label || '';
         afterFill();
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
       });
     });
+    input.addEventListener('input', function onUserType() {
+      if (previewActive) {
+        previewActive = false;
+        previewSaved = null;
+        input.classList.remove('is-chip-preview');
+      }
+    });
     var chipEls = box.querySelectorAll('.lui-chip');
     if (chipEls.length) chipEls[chipEls.length - 1].addEventListener('keydown', function (e) {
       if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!sendBtn.hidden) sendBtn.focus(); }
     });
+  }
+
+  /* S1 指令 hover：图2 气泡预显完整 prompt */
+  var chipPromptTipEl = null;
+  function closeChipPromptTip() {
+    if (chipPromptTipEl) { chipPromptTipEl.remove(); chipPromptTipEl = null; }
+  }
+  function showChipPromptTip(anchor, text) {
+    closeChipPromptTip();
+    var t = String(text || '').trim();
+    if (!anchor || !t) return;
+    chipPromptTipEl = el('<div class="lui-chip-prompt-tip" role="tooltip"></div>');
+    chipPromptTipEl.textContent = t;
+    document.body.appendChild(chipPromptTipEl);
+    var r = anchor.getBoundingClientRect();
+    var tw = chipPromptTipEl.offsetWidth;
+    var th = chipPromptTipEl.offsetHeight;
+    var left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+    var top = r.top - th - 10;
+    var below = false;
+    if (top < 8) {
+      top = r.bottom + 10;
+      below = true;
+    }
+    chipPromptTipEl.style.left = left + 'px';
+    chipPromptTipEl.style.top = top + 'px';
+    chipPromptTipEl.classList.toggle('is-below', below);
   }
 
   /* ════════════ 分流与文内流程 ════════════ */
@@ -2388,7 +2518,7 @@
     if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 8);
     elm.style.left = left + 'px'; elm.style.top = top + 'px';
   }
-  function closeFloats(reason) { closeCmdManage(); closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
+  function closeFloats(reason) { closeChipPromptTip(); closeCmdManage(); closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
   function closePanel() { if (panelEl) { panelEl.remove(); panelEl = null; } }
   function closeDecision() { if (decisionEl) { decisionEl.remove(); decisionEl = null; } }
 })();

@@ -845,3 +845,40 @@ button.lui-lite-expand:hover,
 }
 /* 高亮与强调叠加时高亮优先（lui.css 后加载，覆盖上方 1px 描边） */
 .wpp-accent.ai-diff-el { box-shadow: 0 0 0 2px var(--kd-color-line-ai); }
+
+
+/* 指令 hover 预显：S1 气泡（图2） */
+.lui-chip-prompt-tip {
+  position: fixed; z-index: 10080;
+  max-width: 320px; padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  font-size: 12px; line-height: 1.5;
+  color: #1f2937;
+  pointer-events: none;
+  white-space: pre-wrap; word-break: break-word;
+}
+.lui-chip-prompt-tip::after {
+  content: '';
+  position: absolute; left: 50%; bottom: -6px;
+  width: 10px; height: 10px;
+  margin-left: -5px;
+  background: #fff;
+  border-right: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  transform: rotate(45deg);
+}
+.lui-chip-prompt-tip.is-below::after {
+  top: -6px; bottom: auto;
+  border: 1px solid #e5e7eb;
+  border-right: none; border-bottom: none;
+  border-left: 1px solid #e5e7eb;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* S2 输入框内指令预显（建表面板同逻辑：灰字 ghost，离开还原） */
+.lui-bar-input.is-chip-preview {
+  color: var(--kd-color-text-tertiary);
+}
