@@ -13,22 +13,33 @@
 <!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261130-fav1">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261201-hover1">
+  <link rel="stylesheet" href="css/lui.css?v=20261201-guide1">
   <style>
+    /* 顶栏说明：避开画布，跟壳背景同色，不抢视线 */
     .demo-guide{
-      position:fixed;left:12px;bottom:12px;z-index:9999;max-width:380px;
-      background:rgba(17,24,39,.94);color:#fff;border-radius:10px;padding:10px 12px;
-      font:12px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-      box-shadow:0 8px 24px rgba(0,0,0,.2);
+      position:fixed;top:6px;right:12px;left:auto;bottom:auto;z-index:9999;
+      max-width:min(420px, calc(100vw - 24px));
+      background:var(--kd-color-background-frame, #f0f1f2);
+      color:var(--kd-color-text-secondary, #5f6368);
+      border:1px solid var(--kd-color-line-light, #e5e7eb);
+      border-radius:8px;padding:8px 10px;
+      font:12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      box-shadow:none;
     }
-    .demo-guide b{display:block;margin-bottom:4px;font-size:13px}
-    .demo-guide .muted{color:#9ca3af}
-    .demo-guide label{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+    .demo-guide b{
+      display:block;margin-bottom:2px;font-size:12px;font-weight:600;
+      color:var(--kd-color-text-primary, #1f2329);
+    }
+    .demo-guide .muted{color:var(--kd-color-text-tertiary, #8a8f99)}
+    .demo-guide label{display:flex;align-items:center;gap:8px;margin:6px 0 4px;color:inherit}
     .demo-guide select{
-      flex:1;min-width:0;height:28px;border-radius:6px;border:1px solid #4b5563;
-      background:#111827;color:#fff;padding:0 8px;font-size:12px;
+      flex:1;min-width:0;height:26px;border-radius:6px;
+      border:1px solid var(--kd-color-line-regular, #d0d3d9);
+      background:var(--kd-color-fill-base, #fff);
+      color:var(--kd-color-text-primary, #1f2329);
+      padding:0 8px;font-size:12px;
     }
-    .demo-guide .var-desc{margin-top:4px;color:#d1d5db}
+    .demo-guide .var-desc{margin-top:2px;color:var(--kd-color-text-secondary, #5f6368)}
   </style>
   <script>
     (function () {
