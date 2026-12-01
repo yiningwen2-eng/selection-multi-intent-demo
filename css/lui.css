@@ -882,3 +882,57 @@ button.lui-lite-expand:hover,
 .lui-bar-input.is-chip-preview {
   color: var(--kd-color-text-tertiary);
 }
+
+/* A+ 预览增强：S2 下方展示同一意图类型的方案，不进入 S1 首屏 */
+.lui-preview-row {
+  display: none; width: 100%; box-sizing: border-box; margin-top: 8px;
+  padding: 8px 4px 0 36px; color: var(--kd-color-text-secondary);
+}
+.lui-preview-row.is-visible { display: block; }
+.lui-preview-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  font-size: 12px; color: var(--kd-color-text-primary);
+}
+.lui-preview-head small { color: var(--kd-color-text-tertiary); font-size: 11px; }
+.lui-preview-cards { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.lui-preview-card {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 154px;
+  min-height: 54px; padding: 7px 8px; text-align: left;
+  border: 1px solid var(--kd-color-line-light); border-radius: 10px;
+  background: var(--kd-color-fill-base); color: var(--kd-color-text-primary);
+  cursor: pointer;
+}
+.lui-preview-card:hover { border-color: var(--kd-color-line-public); background: #f8fbff; }
+.lui-preview-card.is-selected { border-color: var(--kd-color-line-public); box-shadow: 0 0 0 2px rgba(58,116,217,.12); }
+.lui-preview-thumb {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 3px;
+  width: 42px; height: 36px; padding: 4px; box-sizing: border-box;
+  border-radius: 5px; background: #edf3fb; flex-shrink: 0;
+}
+.lui-preview-thumb i { display: block; height: 4px; border-radius: 2px; background: #9bb7df; }
+.lui-preview-thumb i:nth-child(2) { width: 72%; background: #c4d5ed; }
+.lui-preview-thumb i:nth-child(3) { width: 86%; background: #d7e3f2; }
+.tone-purple .lui-preview-thumb { background: #f2edfb; }
+.tone-purple .lui-preview-thumb i { background: #b9a4df; }
+.tone-purple .lui-preview-thumb i:nth-child(2) { background: #d7ccef; }
+.tone-green .lui-preview-thumb { background: #eaf7f3; }
+.tone-green .lui-preview-thumb i { background: #8bcab9; }
+.tone-green .lui-preview-thumb i:nth-child(2) { background: #c0e4da; }
+.lui-preview-card-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lui-preview-card-copy b { font-size: 12px; font-weight: 500; white-space: nowrap; }
+.lui-preview-card-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--kd-color-text-tertiary); }
+.lui-preview-scope {
+  display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px;
+}
+.lui-preview-scope button {
+  height: 22px; padding: 0 8px; border: 1px solid var(--kd-color-line-light);
+  border-radius: 999px; background: var(--kd-color-fill-base); color: var(--kd-color-text-secondary); cursor: pointer;
+}
+.lui-preview-scope button.is-current { color: var(--kd-color-text-public); border-color: var(--kd-color-line-public); background: #f1f6ff; }
+.lui-preview-attachment {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 180px; flex-shrink: 0;
+  height: 28px; padding: 0 7px; border-radius: 7px; background: #f1f6ff;
+  border: 1px solid #cddcf5; color: #315d9c; font-size: 11px;
+}
+.lui-preview-attachment small { color: #7190bd; }
+.lui-preview-attachment button { border: 0; background: transparent; color: #7190bd; cursor: pointer; padding: 0 2px; }

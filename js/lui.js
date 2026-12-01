@@ -250,9 +250,10 @@
   /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
   function demoVariant() {
     var v = (window.DEMO_VARIANT || 'A').toUpperCase();
-    if (v !== 'A' && v !== 'B' && v !== 'C' && v !== 'D') v = 'A';
+    if (v !== 'A' && v !== 'AP' && v !== 'B' && v !== 'C' && v !== 'D') v = 'A';
     return v;
   }
+  function previewVariant() { return demoVariant() === 'AP'; }
   LUI.getDemoVariant = demoVariant;
   LUI.setDemoVariant = function (v) {
     window.DEMO_VARIANT = String(v || 'A').toUpperCase();
@@ -592,7 +593,7 @@
     if (tab.type === 'et') {
       var vEntry = demoVariant();
       /* 保留 icon 锚点；出 S1 后由 placeLiteAtSelBR 覆盖。勿在此用 520 宽预写 lastEntryPos */
-      if ((vEntry === 'A' || vEntry === 'B') && !hasLiteOffered) {
+      if ((vEntry === 'A' || vEntry === 'AP' || vEntry === 'B') && !hasLiteOffered) {
         tblBtnEl.style.display = 'none';
       }
       scheduleDwellLite(tab);
@@ -1007,14 +1008,91 @@
     /* 短指令 / 填入输入框：点后展开完整态并把具体内容写入输入框 */
     if (action === 'fill_prompt' || fromLite) {
       openBar(ctx, text);
+      if (previewVariant()) showPreviewForItem(ctx, item);
       toastLite('已填入「' + (item.title || item.label) + '」· 可改后再发');
       return;
     }
     if (action === 'focus_input' || item.contentType === 'instruction') {
       openBar(ctx, item.prompt || '');
+      if (previewVariant()) showPreviewForItem(ctx, item);
       return;
     }
     openBar(ctx, text);
+    if (previewVariant()) showPreviewForItem(ctx, item);
+  }
+
+  /* A+ 演示：只有用户点击明确的“看效果”意图后，才展示同类型预览。
+     这是占位数据，不代表最终推荐规则；不改变 A 默认链路。 */
+  function previewKind(item) {
+    var s = String((item && (item.title || item.label || '')) + ' ' + (item && item.contentType || ''));
+    if (/美化|样式|格式/.test(s)) return 'style';
+    if (/模板|同款|套用/.test(s)) return 'template';
+    if (/汇总|趋势|图表|看板/.test(s)) return 'chart';
+    return '';
+  }
+  function showPreviewForItem(ctx, item) {
+    var kind = previewKind(item);
+    if (!kind || !barEl) return;
+    var row = barEl.querySelector('.lui-preview-row');
+    if (!row) return;
+    var data = {
+      style: [
+        { title: '清爽商务', desc: '浅色表头 · 金额列突出', tone: 'blue' },
+        { title: '重点汇总', desc: '分组层级 · 合计高亮', tone: 'purple' },
+        { title: '轻量数据', desc: '低对比度 · 适合持续录入', tone: 'green' }
+      ],
+      template: [
+        { title: '费用台账', desc: '日期 · 科目 · 金额 · 部门', tone: 'blue' },
+        { title: '项目进度', desc: '负责人 · 状态 · 截止日期', tone: 'purple' },
+        { title: '销售汇总', desc: '客户 · 区域 · 金额 · 环比', tone: 'green' }
+      ],
+      chart: [
+        { title: '柱状对比', desc: '按分类比较金额', tone: 'blue' },
+        { title: '趋势折线', desc: '按日期观察变化', tone: 'purple' },
+        { title: '占比环图', desc: '查看分类构成', tone: 'green' }
+      ]
+    }[kind];
+    row.innerHTML = '<div class="lui-preview-head"><span>' +
+      (kind === 'style' ? '推荐样式' : kind === 'template' ? '推荐模板' : '推荐图表') +
+      '</span><small>当前选区适配</small></div>' +
+      '<div class="lui-preview-cards">' + data.map(function (x, i) {
+        return '<button type="button" class="lui-preview-card tone-' + x.tone + '" data-preview-kind="' + kind + '" data-preview-index="' + i + '">' +
+          '<span class="lui-preview-thumb"><i></i><i></i><i></i></span>' +
+          '<span class="lui-preview-card-copy"><b>' + esc(x.title) + '</b><small>' + esc(x.desc) + '</small></span>' +
+        '</button>';
+      }).join('') + '</div>' +
+      '<div class="lui-preview-scope" hidden><span>应用范围</span><button type="button" class="is-current">当前选区</button><button type="button">当前工作表</button></div>';
+    row.hidden = false;
+    row.classList.add('is-visible');
+    Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (scopeBtn) {
+      scopeBtn.addEventListener('click', function () {
+        Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (x) { x.classList.remove('is-current'); });
+        scopeBtn.classList.add('is-current');
+      });
+    });
+    Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-card'), function (card) {
+      card.addEventListener('click', function () {
+        Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-card'), function (x) { x.classList.remove('is-selected'); });
+        card.classList.add('is-selected');
+        var title = card.querySelector('b').textContent;
+        var attachment = barEl.querySelector('.lui-preview-attachment');
+        if (!attachment) {
+          attachment = el('<span class="lui-preview-attachment" contenteditable="false"></span>');
+          var input = barEl.querySelector('.lui-bar-input');
+          input.parentNode.insertBefore(attachment, input);
+        }
+        attachment.innerHTML = '<span class="lui-preview-attach-icon">✦</span><span>' + esc(title) + '</span><small>' +
+          (kind === 'style' ? '样式方案' : kind === 'template' ? '模板方案' : '图表方案') +
+          '</small><button type="button" aria-label="移除方案">×</button>';
+        attachment.querySelector('button').addEventListener('click', function () {
+          attachment.remove();
+          row.querySelector('.lui-preview-scope').hidden = true;
+        });
+        row.querySelector('.lui-preview-scope').hidden = false;
+        var inputEl = barEl.querySelector('.lui-bar-input');
+        inputEl.focus();
+      });
+    });
   }
 
   function toastLite(msg) {
@@ -1409,6 +1487,7 @@
           '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" hidden disabled>' + icon('paper_plane', 16) + '</button>' +
         '</div>' +
         (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
+        (etCells && !opts.bare ? '<div class="lui-preview-row" hidden></div>' : '') +
       '</div>');
     document.body.appendChild(barEl);
     if (opts.cover) placeCover(barEl, opts.cover);
@@ -2049,6 +2128,7 @@
         input.classList.remove('is-chip-preview');
         input.value = chip.prompt || chip.label || '';
         afterFill();
+        if (previewVariant()) showPreviewForItem(ctx, chip);
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
       });

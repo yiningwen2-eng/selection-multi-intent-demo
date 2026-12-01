@@ -13,7 +13,7 @@
 <!-- 灵犀侧边栏样式 -->
 <link rel="stylesheet" href="css/agent.css?v=20261130-fav1">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261201-anchor2">
+  <link rel="stylesheet" href="css/lui.css?v=20261201-guide2">
   <style>
     /* 文档流顶条：占高度、不 fixed，不盖菜单/画布 */
     body{display:flex;flex-direction:column}
@@ -57,7 +57,7 @@
       var h = location.hash || '';
       var dwell = /(?:^|[&#])dwell=(\d+)/.exec(h);
       var hold = /(?:^|[&#])hold=(\d+)/.exec(h);
-      var variant = /(?:^|[&#])v=([A-Da-d])/.exec(h);
+      var variant = /(?:^|[&#])v=(AP|[B-Da-d])/.exec(h);
       if (dwell) window.DEMO_DWELL_MS = +dwell[1];
       if (hold) window.DEMO_LITE_HOLD_MS = +hold[1];
       if (variant) window.DEMO_VARIANT = variant[1].toUpperCase();
@@ -77,6 +77,7 @@
     <label>交互方案
       <select id="demoVariant" aria-label="交互方案">
         <option value="A">A 松手→直接短指令（主路径）</option>
+        <option value="AP">A+ 点击明确意图后展示预览（演示）</option>
         <option value="B">B 短指令常驻不收回</option>
         <option value="C">C 先 icon · hover 才出（对照）</option>
         <option value="D">D 先 icon 再延展（旧对照）</option>
@@ -116,13 +117,14 @@
   <script src="js/ribbon-ladder.js"></script>
   <script src="js/editors.js?v=20261130-br3"></script>
   <script src="js/editor-api.js"></script>
-  <script src="js/lui.js?v=20261201-anchor2"></script>
+  <script src="js/lui.js?v=20261201-hover1"></script>
   <script src="js/home.js"></script>
   <script src="js/app.js?v=20261130-cmd3"></script>
   <script>
     (function () {
       var DESCS = {
         A: '确认清单主路径：松手直接 S1；收回落 S0；点开 S2=完整框+同批短推荐（无二级）。',
+        AP: 'A+：保持 A 链路；点击美化/模板/图表意图后，S2 下方展示同类型预览。',
         B: '短指令常驻，本选区不自动收回。',
         C: '对照：先出 icon，hover 才出短指令。',
         D: '对照旧：先 icon 再延展，会闪一下。'
