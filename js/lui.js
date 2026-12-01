@@ -336,11 +336,7 @@
       case 'data_block_mixed':
       case 'data_block':
       default:
-        ids = ['sum', 'tidy', 'merge', 'beautify']; break;
-    }
-    if (ctx.selectionType === 'range' && (ctx.sizeBucket === '2_10' || ctx.sizeBucket === '11_100') &&
-        shape === 'data_block_mixed') {
-      ids = ['merge', 'center_span', 'beautify', 'tidy'];
+        ids = ['sum', 'tidy', 'beautify', 'sort']; break;
     }
     /* 规则层升权/降权：只在不会破坏场景主序列时插入。 */
     if (emptyish && shape !== 'empty_block' && shape !== 'header_only' &&
