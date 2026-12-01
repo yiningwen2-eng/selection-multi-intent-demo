@@ -231,15 +231,46 @@
     sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序' }
   };
 
+  /* 规则层标准意图库：id 不随展示文案变化；intent 用于 4 条推荐去重。 */
+  var RULE_CMDS = {
+    sum: { title: '求和', intent: 'ask_calc', prompt: '对选中区域求和，并给出合计结果' },
+    sum_view: { title: '仅告知合计', intent: 'ask_view', prompt: '求和，仅告知结果，不要改表' },
+    analyze: { title: '汇总分析', intent: 'ask_calc', prompt: '分析这部分数据，按分类汇总数量/金额，并计算合计和占比' },
+    fill_down: { title: '向下填充', intent: 'fill_cells', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
+    fill_blank: { title: '填充空白', intent: 'fill_cells', prompt: '为选中区域空白处填入合理值（同上/0/序号），先列出将填充的示例' },
+    translate: { title: '翻译', intent: 'edit_text', prompt: '将选中部分翻译成英文；若已是英文则译成中文，专有名词保持原样' },
+    polish: { title: '完善文案', intent: 'edit_text', prompt: '根据现有内容完善选中文案，保持原意，写回选区' },
+    merge: { title: '合并单元格', intent: 'edit_struct', prompt: '合并选中单元格并居中，保留左上角文本；有冲突先提示' },
+    center_span: { title: '跨列居中', intent: 'edit_struct', prompt: '对选中区域做跨列居中，不改动文本内容' },
+    mark_red: { title: '条件标红', intent: 'edit_style', prompt: '将选中区域中符合条件的数值字体标为红色（如大于阈值/前10%）' },
+    beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域：同类内容的字体、颜色、边框、对齐保持一致，不改数据' },
+    unhide: { title: '取消隐藏', intent: 'edit_style', prompt: '取消选中范围内被隐藏的行或列' },
+    row_height: { title: '调节行距', intent: 'edit_style', prompt: '根据字数调节选中区域行高，使内容完整可见' },
+    tidy: { title: '整理数据', intent: 'tidy', prompt: '帮我整理选中的数据：对齐、去重、清理空白，并标出异常' },
+    sort: { title: '排序', intent: 'tidy', prompt: '按选中关键列排序；相同值视为同一名次时可并列' },
+    batch: { title: '批量修改', intent: 'tidy', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
+    to_num: { title: '转为数字', intent: 'edit_value', prompt: '把选中单元格中的文本数字统一转为可计算数字，保留显示口径' },
+    extract: { title: '提取信息', intent: 'edit_text', prompt: '从选中文本提取日期/金额/关键字段，整理成列' },
+    dedupe: { title: '去重', intent: 'tidy', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
+    split: { title: '拆分列', intent: 'edit_struct', prompt: '把选中列按常见分隔符拆成多列，并生成新表头' },
+    fill_form: { title: '填表明细', intent: 'build_fill', prompt: '按表头向下填写合理示例明细行，保持口径一致' },
+    clone: { title: '做同款', intent: 'build_table', prompt: '按选中表头与结构，在下方或新表生成同款表格' },
+    template: { title: '套模板', intent: 'build_table', prompt: '按选中区域套成可用表模板（保留表头语义）' },
+    explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话解释选中公式在算什么，并指出依赖单元格' },
+    check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域公式错误与不一致引用，列出问题' }
+  };
+
   function shortCmd(id) {
-    var s = SHORT_CMDS[id];
+    var s = RULE_CMDS[id] || SHORT_CMDS[id];
     if (!s) return null;
     return {
+      id: id,
       title: s.title,
       label: s.title,
       short: s.title,
       prompt: s.prompt,
       contentType: s.contentType,
+      intent: s.intent || id,
       action: 'fill_prompt'
     };
   }
@@ -266,46 +297,65 @@
     }
   };
 
-  /* 按选区 shape 分轨：自由输入聚类 × 选区特征 × tab 点击
-     计算/批量改/整理/美化/填充/翻译 为 language 主意图；建表仅条件升权 */
+  /* 按选区 shape 分轨：先用明确场景序列，再按 intent 去重和兜底补齐。
+     规则依据真实手写高频：求和、合并、翻译、向下填充、条件标红；
+     建表类只在空白/仅表头场景出现。 */
   function liteIdsForShape(shape, ctx) {
-    var emptyish = ctx && ctx.emptyRatio >= 0.35;
+    ctx = ctx || {};
+    var emptyish = ctx.emptyRatio >= 0.35;
+    var ids;
     switch (shape) {
+      case 'empty_block':
+        ids = ['template', 'fill_form', 'clone', 'beautify']; break;
       case 'header_only':
-        return ['fill', 'rename_hdr', 'clone', 'beautify'];
+        ids = ['fill_form', 'clone', 'beautify', 'tidy']; break;
       case 'header_with_body':
-        return emptyish
-          ? ['fill', 'beautify', 'tidy', 'calc']
-          : ['beautify', 'tidy', 'calc', 'fill'];
+        ids = emptyish
+          ? ['fill_down', 'tidy', 'sum', 'beautify']
+          : ['sum', 'tidy', 'beautify', 'sort']; break;
       case 'whole_col':
       case 'numeric_col':
-        return ctx && ctx.numCount > 0
-          ? ['calc', 'to_num', 'highlight', 'pivot']
-          : ['tidy', 'dedupe', 'split_col', 'translate'];
+        ids = ctx.numCount > ctx.textCount
+          ? ['sum', 'to_num', 'mark_red', 'sort']
+          : ['translate', 'extract', 'dedupe', 'split']; break;
       case 'text_col':
-        /* 翻译为 language 中频(~2.4%)，列尾出；不去抢去重/拆列 */
-        return ['dedupe', 'split_col', 'extract', 'translate'];
+        ids = ['translate', 'extract', 'dedupe', 'split']; break;
       case 'whole_row':
       case 'single_row':
-        return ['merge_cells', 'beautify', 'insert_row', 'del_empty'];
+        ids = ['merge', 'center_span', 'beautify', 'tidy']; break;
       case 'multi_row':
-        return ['tidy', 'del_empty', 'sort_filter', 'beautify'];
+        ids = ['tidy', 'sort', 'unhide', 'beautify']; break;
       case 'formula_block':
-        return ['calc', 'explain_fx', 'to_num', 'check_fx'];
-      case 'empty_block':
-        return ['template', 'fill', 'clone', 'beautify'];
+        ids = ['sum', 'explain_fx', 'to_num', 'check_fx']; break;
+      case 'data_block_num':
+        ids = emptyish
+          ? ['sum', 'fill_down', 'mark_red', 'tidy']
+          : ['sum', 'to_num', 'mark_red', 'tidy']; break;
+      case 'data_block_text':
+        ids = ['translate', 'batch', 'tidy', 'beautify']; break;
+      case 'data_block_mixed':
       case 'data_block':
       default:
-        if (ctx && ctx.numCount >= ctx.textCount && ctx.numCount > 0) {
-          return emptyish
-            ? ['calc', 'fill_down', 'beautify', 'tidy']
-            : ['calc', 'beautify', 'tidy', 'to_num'];
-        }
-        if (ctx && ctx.textCount > ctx.numCount) {
-          return ['beautify', 'tidy', 'batch_edit', 'translate'];
-        }
-        return ['beautify', 'tidy', 'calc', 'batch_edit'];
+        ids = ['sum', 'tidy', 'merge', 'beautify']; break;
     }
+    /* 规则层升权/降权：只在不会破坏场景主序列时插入。 */
+    if (emptyish && shape !== 'empty_block' && shape !== 'header_only' &&
+        shape !== 'header_with_body' && ids.indexOf('fill_down') < 0) {
+      ids.splice(1, 0, 'fill_down');
+    }
+    if (ctx.selectionType === 'column' && ctx.sizeBucket === '1000_plus' && ctx.numCount > 0) {
+      ids = ['sum'].concat(ids.filter(function (id) { return id !== 'sum'; }));
+    }
+    if ((ctx.selectionType === 'row' || ctx.selectionType === 'sheet') && ctx.sizeBucket === '1000_plus') {
+      ids = ids.filter(function (id) { return id !== 'beautify'; });
+      ids.push('unhide', 'row_height');
+    }
+    if (ctx.selectionType === 'range' && (ctx.sizeBucket === '2_10' || ctx.sizeBucket === '11_100') &&
+        shape !== 'numeric_col' && shape !== 'text_col' && shape !== 'data_block_num' &&
+        ids.indexOf('merge') < 0) {
+      ids.splice(Math.min(2, ids.length), 0, 'merge');
+    }
+    return ids;
   }
 
   /* 现网几何级联（legacy）：本期已用选区短推荐替掉固定二级，函数保留备查，运行时不调用 */
@@ -389,12 +439,43 @@
   }
 
   function recPoolForContext(ctx) {
-    if (cur.tab.type !== 'et' || ctx.type !== 'cells') {
-      var legacy = ((CHIPS[cur.tab.type] || {})[ctx.type] || (CHIPS[cur.tab.type] || {}).cursor) || [];
+    if (!cur || !cur.tab || cur.tab.type !== 'et' || ctx.type !== 'cells') {
+      var tabType = cur && cur.tab ? cur.tab.type : 'et';
+      var legacy = ((CHIPS[tabType] || {})[ctx.type] || (CHIPS[tabType] || {}).cursor) || [];
+      if (!cur || !cur.tab) return { lite: shortCmds(liteIdsForShape(ctx.shape, ctx)).slice(0, 4), full: [], shape: ctx.shape };
       return { lite: legacy.slice(0, 3), full: legacy };
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
-    var lite = shortCmds(liteIdsForShape(shape, ctx));
+    var ids = liteIdsForShape(shape, ctx);
+    var seenIntent = {};
+    var selected = [];
+    ids.forEach(function (id) {
+      var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
+      var intent = cmd && (cmd.intent || id);
+      /* 规则表中的同类动作（如“翻译/提取”）允许并列：
+         它们是不同用户任务；这里只拦截同一 id 的重复注入。 */
+      if (!cmd || seenIntent[id]) return;
+      seenIntent[id] = true;
+      selected.push(id);
+    });
+    var fallback = (ctx.emptyRatio >= 0.35 && shape !== 'numeric_col' && shape !== 'text_col')
+      ? ['sum', 'tidy', 'beautify', 'batch']
+      : ['sum', 'tidy', 'beautify', 'batch'];
+    fallback.forEach(function (id) {
+      if (selected.length >= 4) return;
+      var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
+      var intent = cmd && (cmd.intent || id);
+      if (cmd && !seenIntent[id]) {
+        seenIntent[id] = true;
+        selected.push(id);
+      }
+    });
+    var lite = shortCmds(selected).slice(0, 4);
+    while (lite.length < 4) {
+      var extra = shortCmd('sum_view');
+      if (!lite.some(function (x) { return x.id === extra.id; })) lite.push(extra);
+      else break;
+    }
     /* S1/hover/S2 同一套短标题；推荐替掉现网固定二级，不再挂 subs */
     var full = lite.map(function (c) {
       var title = c.title || c.label || '';
@@ -407,8 +488,26 @@
         subs: null
       };
     });
-    return { lite: lite, full: full, shape: shape };
+    return { lite: lite.slice(0, 4), full: full.slice(0, 4), shape: shape };
   }
+  /* 规则验收入口：不改现有 UI，供 Demo 控制台/场景面板读取 4 条结果。 */
+  LUI.getRecs = function (ctx) {
+    ctx = ctx || {};
+    var pool = recPoolForContext(Object.assign({
+      type: 'cells',
+      selectionType: 'range',
+      sizeBucket: '11_100',
+      shape: 'data_block_mixed',
+      emptyRatio: 0,
+      numCount: 0,
+      textCount: 0,
+      hasHeader: false,
+      hasFormula: false
+    }, ctx));
+    return pool.lite.map(function (x) {
+      return { id: x.id, title: x.title, prompt: x.prompt };
+    });
+  };
 
   function chipsForContext(ctx) {
     /* 与 S1/hover 同文案：优先本选区已展示过的 lastLitePool；无二级 */

@@ -1328,6 +1328,9 @@
       else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
       else if (cols === 1 && rows >= 2) shape = 'text_col';
       else if (rows === 1 && cols >= 2) shape = 'single_row';
+      else if (numCount > textCount && numCount > 0) shape = 'data_block_num';
+      else if (textCount > numCount) shape = 'data_block_text';
+      else shape = 'data_block_mixed';
       /* 优先用可见选区外框 overlay（与绿框一致），避免只取单元格时偏差 */
       var rect;
       var overlay = root.querySelector('.et-range-border');
@@ -1351,10 +1354,13 @@
           rect = root.getBoundingClientRect();
         }
       }
+      var size = rows * cols;
+      var sizeBucket = size <= 10 ? '2_10' : size <= 100 ? '11_100' : size <= 1000 ? '101_1000' : '1000_plus';
+      var selectionType = isWholeCol ? 'column' : isWholeRow ? 'row' : (size >= ET_ROWS * ET_COLS * 0.8 ? 'sheet' : 'range');
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
         text: vals.join('、'), emptyRatio: emptyRatio, headerLike: headerLike,
-        shape: shape, rows: rows, cols: cols,
+        shape: shape, rows: rows, cols: cols, selectionType: selectionType, sizeBucket: sizeBucket,
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
         isWholeRow: isWholeRow, isWholeCol: isWholeCol,
         blockIdx: -1, start: 0, end: 0,
