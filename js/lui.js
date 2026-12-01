@@ -648,9 +648,27 @@
     return normalizeSelRect(selOrCtx);
   }
   function brOrigin(sel) {
+    var rg = sel && sel.range;
     sel = resolveSelRect(sel);
     if (!sel) return null;
-    return { x: sel.right + ANCHOR_GAP_X, y: sel.bottom + ANCHOR_GAP_Y, sel: sel };
+    /*
+     * 表格选区的锚点不是所有场景都在右下角：
+     * - 普通矩形：沿用现网右下角；
+     * - 整列：列头/选区顶部右侧，避免图标跑到表格底部；
+     * - 整行/多行：选区左下侧，避免图标跑到最右侧。
+     *
+     * range 来自 ET 的标准化选区。用 c2/r2 的边界判断，避免给普通
+     * 矩形选区增加额外状态字段，也不影响 WPS 文字内表格。
+     */
+    var wholeCol = !!(rg && rg.r1 === 1 && rg.r2 >= 40);
+    var wholeRow = !!(rg && rg.c1 === 0 && rg.c2 >= 20);
+    if (wholeCol) {
+      return { x: sel.right + ANCHOR_GAP_X, y: sel.top + ANCHOR_GAP_Y, sel: sel, mode: 'whole-col' };
+    }
+    if (wholeRow) {
+      return { x: sel.left + ANCHOR_GAP_X, y: sel.bottom + ANCHOR_GAP_Y, sel: sel, mode: 'whole-row' };
+    }
+    return { x: sel.right + ANCHOR_GAP_X, y: sel.bottom + ANCHOR_GAP_Y, sel: sel, mode: 'rect' };
   }
   /* S0：icon 左上角钉在角点 */
   function anchorIconAtSelBR(sel, iw, ih) {
