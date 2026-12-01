@@ -1052,47 +1052,59 @@
         { title: '占比环图', desc: '查看分类构成', tone: 'green' }
       ]
     }[kind];
-    row.innerHTML = '<div class="lui-preview-head"><span>' +
+    var currentIndex = 0;
+    function renderPreview() {
+      var x = data[currentIndex];
+      row.innerHTML = '<div class="lui-preview-head"><span>' +
       (kind === 'style' ? '推荐样式' : kind === 'template' ? '推荐模板' : '推荐图表') +
-      '</span><small>当前选区适配</small></div>' +
-      '<div class="lui-preview-cards">' + data.map(function (x, i) {
-        return '<button type="button" class="lui-preview-card tone-' + x.tone + '" data-preview-kind="' + kind + '" data-preview-index="' + i + '">' +
+      '</span><small>已按当前选区生成预览</small></div>' +
+      '<div class="lui-preview-cards">' +
+        '<button type="button" class="lui-preview-card is-selected tone-' + x.tone + '" data-preview-kind="' + kind + '">' +
           '<span class="lui-preview-thumb"><i></i><i></i><i></i></span>' +
           '<span class="lui-preview-card-copy"><b>' + esc(x.title) + '</b><small>' + esc(x.desc) + '</small></span>' +
-        '</button>';
-      }).join('') + '</div>' +
+        '</button>' +
+      '</div>' +
+      '<div class="lui-preview-actions">' +
+        '<button type="button" data-preview-apply>应用</button>' +
+        '<button type="button" data-preview-change>换一种</button>' +
+        '<button type="button" data-preview-cancel>取消</button>' +
+      '</div>' +
       '<div class="lui-preview-scope" hidden><span>应用范围</span><button type="button" class="is-current">当前选区</button><button type="button">当前工作表</button></div>';
-    row.hidden = false;
-    row.classList.add('is-visible');
-    Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (scopeBtn) {
-      scopeBtn.addEventListener('click', function () {
-        Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (x) { x.classList.remove('is-current'); });
-        scopeBtn.classList.add('is-current');
+      wirePreviewActions(x);
+    }
+    function wirePreviewActions(x) {
+      row.querySelector('[data-preview-change]').addEventListener('click', function () {
+        currentIndex = (currentIndex + 1) % data.length;
+        renderPreview();
       });
-    });
-    Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-card'), function (card) {
-      card.addEventListener('click', function () {
-        Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-card'), function (x) { x.classList.remove('is-selected'); });
-        card.classList.add('is-selected');
-        var title = card.querySelector('b').textContent;
+      row.querySelector('[data-preview-cancel]').addEventListener('click', function () {
+        row.hidden = true;
+        row.classList.remove('is-visible');
+      });
+      row.querySelector('[data-preview-apply]').addEventListener('click', function () {
         var attachment = barEl.querySelector('.lui-preview-attachment');
         if (!attachment) {
           attachment = el('<span class="lui-preview-attachment" contenteditable="false"></span>');
           var input = barEl.querySelector('.lui-bar-input');
           input.parentNode.insertBefore(attachment, input);
         }
-        attachment.innerHTML = '<span class="lui-preview-attach-icon">✦</span><span>' + esc(title) + '</span><small>' +
+        attachment.innerHTML = '<span class="lui-preview-attach-icon">✦</span><span>' + esc(x.title) + '</span><small>' +
           (kind === 'style' ? '样式方案' : kind === 'template' ? '模板方案' : '图表方案') +
           '</small><button type="button" aria-label="移除方案">×</button>';
-        attachment.querySelector('button').addEventListener('click', function () {
-          attachment.remove();
-          row.querySelector('.lui-preview-scope').hidden = true;
-        });
+        attachment.querySelector('button').addEventListener('click', function () { attachment.remove(); });
         row.querySelector('.lui-preview-scope').hidden = false;
-        var inputEl = barEl.querySelector('.lui-bar-input');
-        inputEl.focus();
+        barEl.querySelector('.lui-bar-input').focus();
       });
-    });
+      Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (scopeBtn) {
+        scopeBtn.addEventListener('click', function () {
+          Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (y) { y.classList.remove('is-current'); });
+          scopeBtn.classList.add('is-current');
+        });
+      });
+    }
+    renderPreview();
+    row.hidden = false;
+    row.classList.add('is-visible');
   }
 
   function toastLite(msg) {
