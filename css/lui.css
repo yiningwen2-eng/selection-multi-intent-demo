@@ -912,6 +912,15 @@ button.lui-lite-expand:hover,
 .lui-preview-thumb i { display: block; height: 4px; border-radius: 2px; background: #9bb7df; }
 .lui-preview-thumb i:nth-child(2) { width: 72%; background: #c4d5ed; }
 .lui-preview-thumb i:nth-child(3) { width: 86%; background: #d7e3f2; }
+.lui-preview-thumb.is-live { justify-content: center; gap: 2px; padding: 3px; }
+.lui-preview-thumb .mini-table { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 100%; height: 100%; }
+.lui-preview-thumb .mini-table b { display: block; min-width: 0; height: 5px; border-radius: 1px; background: #a9c0e2; }
+.lui-preview-thumb .mini-table b:nth-child(-n+3) { background: #6f98d3; }
+.lui-preview-thumb .mini-chart { display: flex; align-items: flex-end; justify-content: space-around; width: 100%; height: 100%; }
+.lui-preview-thumb .mini-chart b { display: block; width: 5px; height: 45%; border-radius: 2px 2px 0 0; background: #7ea2d5; }
+.lui-preview-thumb .mini-chart b:nth-child(2) { height: 70%; }
+.lui-preview-thumb .mini-chart b:nth-child(3) { height: 55%; }
+.lui-preview-thumb .mini-chart b:nth-child(4) { height: 85%; }
 .tone-purple .lui-preview-thumb { background: #f2edfb; }
 .tone-purple .lui-preview-thumb i { background: #b9a4df; }
 .tone-purple .lui-preview-thumb i:nth-child(2) { background: #d7ccef; }

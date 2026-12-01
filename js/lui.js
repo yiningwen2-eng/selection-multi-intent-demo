@@ -1060,40 +1060,40 @@
       '</span><small>已按当前选区生成预览</small></div>' +
       '<div class="lui-preview-cards">' +
         '<button type="button" class="lui-preview-card is-selected tone-' + x.tone + '" data-preview-kind="' + kind + '">' +
-          '<span class="lui-preview-thumb"><i></i><i></i><i></i></span>' +
+          '<span class="lui-preview-thumb is-live">' +
+            (kind === 'chart'
+              ? '<i class="mini-chart"><b></b><b></b><b></b><b></b></i>'
+              : '<i class="mini-table"><b></b><b></b><b></b><b></b><b></b></i>') +
+          '</span>' +
           '<span class="lui-preview-card-copy"><b>' + esc(x.title) + '</b><small>' + esc(x.desc) + '</small></span>' +
         '</button>' +
       '</div>' +
       '<div class="lui-preview-actions">' +
         '<button type="button" data-preview-apply>应用</button>' +
-        '<button type="button" data-preview-change>换一种</button>' +
+        '<button type="button" data-preview-adjust>调整</button>' +
         '<button type="button" data-preview-cancel>取消</button>' +
       '</div>' +
-      '<div class="lui-preview-scope" hidden><span>应用范围</span><button type="button" class="is-current">当前选区</button><button type="button">当前工作表</button></div>';
+      '<div class="lui-preview-scope"><span>应用到</span><button type="button" class="is-current">当前选区</button><button type="button">当前工作表</button></div>';
       wirePreviewActions(x);
     }
     function wirePreviewActions(x) {
-      row.querySelector('[data-preview-change]').addEventListener('click', function () {
-        currentIndex = (currentIndex + 1) % data.length;
-        renderPreview();
+      row.querySelector('[data-preview-adjust]').addEventListener('click', function () {
+        var input = barEl.querySelector('.lui-bar-input');
+        input.value = '请按“' + x.title + '”的效果处理当前选区。';
+        input.classList.remove('is-chip-preview');
+        autoGrowInput(input);
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
       });
       row.querySelector('[data-preview-cancel]').addEventListener('click', function () {
         row.hidden = true;
         row.classList.remove('is-visible');
       });
       row.querySelector('[data-preview-apply]').addEventListener('click', function () {
-        var attachment = barEl.querySelector('.lui-preview-attachment');
-        if (!attachment) {
-          attachment = el('<span class="lui-preview-attachment" contenteditable="false"></span>');
-          var input = barEl.querySelector('.lui-bar-input');
-          input.parentNode.insertBefore(attachment, input);
-        }
-        attachment.innerHTML = '<span class="lui-preview-attach-icon">✦</span><span>' + esc(x.title) + '</span><small>' +
-          (kind === 'style' ? '样式方案' : kind === 'template' ? '模板方案' : '图表方案') +
-          '</small><button type="button" aria-label="移除方案">×</button>';
-        attachment.querySelector('button').addEventListener('click', function () { attachment.remove(); });
-        row.querySelector('.lui-preview-scope').hidden = false;
-        barEl.querySelector('.lui-bar-input').focus();
+        var scope = row.querySelector('.lui-preview-scope .is-current').textContent;
+        toastLite('已应用「' + x.title + '」到' + scope);
+        row.hidden = true;
+        row.classList.remove('is-visible');
       });
       Array.prototype.forEach.call(row.querySelectorAll('.lui-preview-scope button'), function (scopeBtn) {
         scopeBtn.addEventListener('click', function () {
