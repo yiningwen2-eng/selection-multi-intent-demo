@@ -977,3 +977,9 @@ button.lui-lite-expand:hover,
   color: var(--kd-color-text-secondary); font-size: 11px; cursor: pointer;
 }
 .lui-task-actions button:first-child { border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff; }
+/* L1/L2 嵌入 S2：与输入框和推荐区共用一个面板，不再另起画布浮层 */
+.lui-bar > .lui-task-layer {
+  position: relative; left: auto !important; top: auto !important;
+  width: calc(100% - 48px); margin: 8px 12px 0 36px;
+  box-shadow: none; border-radius: 12px; z-index: auto;
+}

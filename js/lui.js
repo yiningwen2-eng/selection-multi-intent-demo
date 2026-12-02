@@ -1144,6 +1144,7 @@
     var layer = item.layer || 'L3';
     if (layer === 'L3') return false;
     var isTranslate = layer === 'L2';
+    openBar(ctx, '');
     var title = isTranslate ? item.title : '计算结果';
     var body = isTranslate
       ? '<div class="lui-task-copy"><span>原文</span><b>选中内容</b><span>译文预览</span><b class="is-result">Selected content</b></div>'
@@ -1155,8 +1156,7 @@
         '<button type="button" data-task-primary>' + (isTranslate ? '替换选区' : '写入表格') + '</button>' +
         '<button type="button" data-task-secondary>' + (isTranslate ? '写到旁边' : '复制结果') + '</button>' +
       '</div></div>');
-    document.body.appendChild(taskLayerEl);
-    placeFixed(taskLayerEl, ctx.rect, false);
+    barEl.appendChild(taskLayerEl);
     taskLayerEl.querySelector('[data-task-close]').addEventListener('click', closeTaskLayer);
     taskLayerEl.querySelector('[data-task-primary]').addEventListener('click', function () {
       toastLite(isTranslate ? '已替换当前选区（Demo）' : '已写入当前选区下方（Demo）');
@@ -1288,6 +1288,7 @@
   /* 表格选区/图表切换时清理旧入口、旧草稿和「当前选区已发送」标记。 */
   LUI.onEtSelectionChanged = function (tab) {
     if (!cur || cur.tab !== tab || tab.type !== 'et') return;
+    closeTaskLayer();
     clearDwellTimer();
     clearLiteHold();
     closeLiteRec(false);
