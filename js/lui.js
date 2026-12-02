@@ -275,10 +275,19 @@
     var anchor = ctx.anchorA1 || ctx.a1Start || 'A1';
     var range = ctx.rangeA1 || ctx.a1 || anchor;
     var headers = ctx.headerCells || [];
+    var sheetHeaders = ctx.sheetHeaderCells || [];
+    var sheetRange = ctx.sheetDataRange || '';
+    var emptySel = ctx.shape === 'empty_block' || (ctx.emptyRatio >= 0.75 && !ctx.hasHeader);
     if (id === 'create') {
       return '在 ' + anchor + ' 起新建一张表，列和内容按下列需求生成：费用台账，含日期、科目、金额、部门';
     }
     if (id === 'clone') {
+      if (emptySel || (!headers.length && sheetHeaders.length)) {
+        var ref = sheetHeaders.length
+          ? ('表头「' + sheetHeaders.slice(0, 8).join('、') + '」')
+          : (sheetRange ? ('数据区 ' + sheetRange) : '已有表格');
+        return '参考当前工作表' + ref + '的结构，在 ' + anchor + ' 起生成一张同款表。';
+      }
       return '按选区 ' + range + ' 的结构，在 ' + anchor + ' 起生成一张同款表。';
     }
     if (id === 'fill_form' || id === 'fill') {
@@ -286,6 +295,10 @@
       return '按表头「' + (headers.length ? headers.join('、') : '（表头）') + '」向下生成明细行，写在表头下方，表头保持不变。';
     }
     if (id === 'chart') {
+      if (emptySel || (!ctx.hasPlottableData && ctx.sheetHasPlottableData)) {
+        return '参考当前工作表' + (sheetRange ? ('数据区 ' + sheetRange) : '已有数据') +
+          '，在 ' + anchor + ' 附近生成相关图表。';
+      }
       return '根据选区 ' + range + ' 生成图表。';
     }
     if (id === 'beautify') {
@@ -346,21 +359,23 @@
     /* 空白/仅表头机制优先：不被 canExtract/canSplit 抢走 */
     if (shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse') {
       if (shape === 'empty_block') {
-        /* 纯空白：无内容可美化/整理，只推建表；有结构才加做同款。不强凑四条 */
+        /* 纯空白：不推美化/整理；做同款/图表可参考工作表已有内容 */
         ids = ['create'];
-        if (ctx.hasStructure) ids.push('clone');
+        if (ctx.hasStructure || ctx.sheetHasStructure) ids.push('clone');
+        if (ctx.hasPlottableData || ctx.sheetHasPlottableData) ids.push('chart');
       } else if (shape === 'header_only') {
         ids = [];
         if (headers.length >= 1) ids.push('fill_form');
-        if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
+        if (ctx.hasStructure || headers.length >= 1 || ctx.sheetHasStructure) ids.push('clone');
         ids.push('create');
-        if (headers.length >= 1) ids.push('beautify'); /* 有表头才谈得上强调样式 */
+        if (ctx.hasPlottableData || ctx.sheetHasPlottableData) ids.push('chart');
+        else if (headers.length >= 1) ids.push('beautify');
       } else {
         /* header_sparse：有表头+部分空，美化/图表才有操作对象 */
         ids = [];
         if (headers.length >= 1) ids.push('fill_form');
-        if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
-        if (ctx.hasPlottableData) ids.push('chart');
+        if (ctx.hasStructure || headers.length >= 1 || ctx.sheetHasStructure) ids.push('clone');
+        if (ctx.hasPlottableData || ctx.sheetHasPlottableData) ids.push('chart');
         else if (headers.length >= 1) ids.push('beautify');
         ids.push('create');
       }
@@ -370,8 +385,8 @@
         if (!id || seen[id]) return;
         if (id === 'template' || id === 'fill') return;
         if (id === 'fill_form' && headers.length < 1) return;
-        if (id === 'clone' && !(ctx.hasStructure || headers.length >= 1)) return;
-        if (id === 'chart' && !ctx.hasPlottableData) return;
+        if (id === 'clone' && !(ctx.hasStructure || headers.length >= 1 || ctx.sheetHasStructure)) return;
+        if (id === 'chart' && !(ctx.hasPlottableData || ctx.sheetHasPlottableData)) return;
         /* 纯空白禁止美化/整理/填表明细 */
         if (shape === 'empty_block' && (id === 'beautify' || id === 'tidy' || id === 'fill_form')) return;
         seen[id] = true;
@@ -604,10 +619,12 @@
       var prompt = (x && x.prompt) || '';
       /* 硬拦截：套模板已废弃，任何残留池都不展示 */
       if (id === 'template' || title === '套模板' || /套模板|套成可用表|可编辑表/.test(title + prompt)) return false;
-      /* 纯空白：无内容可操作，禁美化/整理/填表明细 */
+      /* 纯空白：禁美化/整理/填表明细；做同款/图表可保留（参考工作表内容） */
       if (shape === 'empty_block') {
         if (id === 'beautify' || id === 'tidy' || title === '美化表格' || title === '整理数据') return false;
         if (id === 'fill_form' || id === 'fill' || title === '填表明细') return false;
+        if ((id === 'clone' || title === '做同款') && !(ctx.sheetHasStructure || ctx.hasStructure)) return false;
+        if ((id === 'chart' || title === '生成图表') && !(ctx.sheetHasPlottableData || ctx.hasPlottableData)) return false;
       }
       /* 填表明细 = 按表头整体向下生成明细；无表头不出 */
       if (id === 'fill_form' || id === 'fill' || title === '填表明细') {
@@ -1418,12 +1435,16 @@
     var intentId = item.id || '';
     if (intentId === 'fill') intentId = 'fill_form';
     var prompt = item.prompt || buildCmdPrompt(intentId, ctx);
+    var selHeaders = (ctx && ctx.headerCells) || [];
+    var sheetHeaders = (ctx && ctx.sheetHeaderCells) || [];
     var meta = {
       entry_source: 'ai_canvas_selection_build',
       intent: intentId,
       anchor_cell: (ctx && (ctx.anchorA1 || ctx.a1Start)) || '',
       anchor_range: (ctx && (ctx.rangeA1 || ctx.a1)) || '',
-      header_row: (ctx && ctx.headerCells) || [],
+      header_row: selHeaders.length ? selHeaders : sheetHeaders,
+      sheet_data_range: (ctx && ctx.sheetDataRange) || '',
+      from_sheet: !!(ctx && ctx.shape === 'empty_block'),
       prefill_prompt: prompt,
       range: ctx && ctx.range,
       a1Start: ctx && (ctx.anchorA1 || ctx.a1Start),

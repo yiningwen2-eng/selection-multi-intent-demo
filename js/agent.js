@@ -520,14 +520,19 @@
       };
     }
     if (intent === 'clone') {
-      var cloneHeader = headers.length ? headers : ['列1', '列2', '列3', '列4'];
+      var cloneHeader = headers.length ? headers : ['日期', '科目', '金额', '部门'];
       var cloneRows = [cloneHeader].concat(demoFillRows(cloneHeader).slice(0, 3));
+      var cloneFromSheet = !!(meta.from_sheet || (!headers.length && meta.sheet_data_range));
       return {
         steps: [
-          { type: 'thinking', content: '读取选区 ' + range + ' 的结构，在锚点生成同款表。' },
-          { type: 'tool_call', toolName: 'clone_structure', content: '按选区结构写入同款表',
+          { type: 'thinking', content: cloneFromSheet
+            ? ('参考工作表' + (meta.sheet_data_range ? ('数据区 ' + meta.sheet_data_range) : '已有表格') + '结构，在锚点生成同款表。')
+            : ('读取选区 ' + range + ' 的结构，在锚点生成同款表。') },
+          { type: 'tool_call', toolName: 'clone_structure', content: cloneFromSheet ? '按工作表结构写入同款表' : '按选区结构写入同款表',
             action: { type: 'et.fillRange', anchor: anchor, rows: cloneRows } },
-          { type: 'done', content: '已按选区 ' + range + ' 的结构在 ' + anchor + ' 生成同款表。' }
+          { type: 'done', content: cloneFromSheet
+            ? ('已参考工作表结构在 ' + anchor + ' 生成同款表。')
+            : ('已按选区 ' + range + ' 的结构在 ' + anchor + ' 生成同款表。') }
         ]
       };
     }
@@ -545,14 +550,18 @@
       };
     }
     if (intent === 'chart') {
+      var chartFromSheet = !!(meta.from_sheet || meta.sheet_data_range);
+      var chartRange = (chartFromSheet && meta.sheet_data_range) ? meta.sheet_data_range : range;
       return {
         steps: [
-          { type: 'thinking', content: '根据选区 ' + range + ' 生成图表占位。' },
-          { type: 'tool_call', toolName: 'create_chart', content: '生成选区图表',
+          { type: 'thinking', content: chartFromSheet
+            ? ('参考工作表数据区 ' + chartRange + '，在锚点附近生成相关图表。')
+            : ('根据选区 ' + range + ' 生成图表占位。') },
+          { type: 'tool_call', toolName: 'create_chart', content: chartFromSheet ? '按工作表数据生成图表' : '生成选区图表',
             action: {
               type: 'et.placeChart',
-              name: '选区图表',
-              dataRange: range,
+              name: chartFromSheet ? '工作表相关图表' : '选区图表',
+              dataRange: chartRange,
               series: [
                 { label: '差旅', value: 42 },
                 { label: '招待', value: 28 },
@@ -561,7 +570,9 @@
               ]
             }
           },
-          { type: 'done', content: '已根据选区 ' + range + ' 生成图表占位，可继续调整系列或样式。' }
+          { type: 'done', content: chartFromSheet
+            ? ('已参考工作表 ' + chartRange + ' 在锚点附近生成相关图表。')
+            : ('已根据选区 ' + range + ' 生成图表占位，可继续调整系列或样式。') }
         ]
       };
     }

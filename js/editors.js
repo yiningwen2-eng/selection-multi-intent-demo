@@ -1424,6 +1424,44 @@
       var hasStructure = headerCells.length >= 1 || onlyHeader ||
         (rows >= 2 && cols >= 2 && firstRowFilled >= 2 && emptyRatio >= 0.35);
       var hasPlottableData = numCount >= 2;
+      /* 工作表级材料：空白圈选时可参考表内已有结构/可绘数据做同款、图表 */
+      var sheetHeaderCells = [];
+      var sheetNumCount = 0;
+      var sheetMinR = Infinity, sheetMinC = Infinity, sheetMaxR = 0, sheetMaxC = 0;
+      var sheetFilled = 0;
+      Object.keys(m.cells).forEach(function (addr) {
+        var v = m.cells[addr];
+        if (v == null || String(v).trim() === '') return;
+        sheetFilled++;
+        var rr = parseInt(addr.replace(/^[A-Z]+/, ''), 10);
+        var cc = addr.charCodeAt(0) - 65;
+        if (rr < sheetMinR) sheetMinR = rr;
+        if (rr > sheetMaxR) sheetMaxR = rr;
+        if (cc < sheetMinC) sheetMinC = cc;
+        if (cc > sheetMaxC) sheetMaxC = cc;
+        if (!isNaN(parseFloat(v)) && String(v).trim() !== '' && !(typeof v === 'string' && v.charAt(0) === '=')) {
+          sheetNumCount++;
+        }
+      });
+      var sheetHeaderRow = 0;
+      Object.keys(m.marks || {}).forEach(function (rk) {
+        if (m.marks[rk] === 'header') {
+          var hr = +rk;
+          if (!sheetHeaderRow || hr < sheetHeaderRow) sheetHeaderRow = hr;
+        }
+      });
+      if (!sheetHeaderRow && sheetFilled) sheetHeaderRow = sheetMinR === Infinity ? 1 : sheetMinR;
+      if (sheetHeaderRow) {
+        for (var shc = 0; shc < ET_COLS; shc++) {
+          var shv = m.cells[etAddr(sheetHeaderRow, shc)];
+          if (shv != null && String(shv).trim() !== '') sheetHeaderCells.push(String(shv).trim());
+        }
+      }
+      var sheetHasStructure = sheetHeaderCells.length >= 1 || sheetFilled >= 4;
+      var sheetHasPlottableData = sheetNumCount >= 2;
+      var sheetDataRange = sheetFilled
+        ? (etAddr(sheetMinR, sheetMinC) + ':' + etAddr(sheetMaxR, sheetMaxC))
+        : '';
       var shape = 'data_block';
       if (isWholeCol && cols === 1) shape = 'whole_col';
       else if (isWholeRow && rows === 1) shape = 'whole_row';
@@ -1473,6 +1511,8 @@
         text: vals.join('\n'), samples: vals.slice(), emptyRatio: emptyRatio, headerLike: headerLike,
         headerCells: headerCells, hasHeader: !!hasHeader, hasStructure: !!hasStructure,
         hasPlottableData: !!hasPlottableData,
+        sheetHasStructure: !!sheetHasStructure, sheetHasPlottableData: !!sheetHasPlottableData,
+        sheetHeaderCells: sheetHeaderCells, sheetDataRange: sheetDataRange,
         shape: shape, rows: rows, cols: cols, selectionType: selectionType, sizeBucket: sizeBucket,
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
         canExtract: !!canExtract, canSplit: !!canSplit, dupLikely: !!dupLikely,
