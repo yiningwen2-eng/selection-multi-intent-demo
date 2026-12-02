@@ -545,6 +545,9 @@
           label: c.title || c.label || '',
           prompt: c.prompt || c.title || c.label || '',
           contentType: c.contentType || 'instruction',
+          layer: c.layer || 'L3',
+          id: c.id,
+          intent: c.intent,
           action: 'fill_prompt',
           desc: c.prompt || '',
           subs: null
@@ -1761,8 +1764,11 @@
           '</div>' +
         '</div>'
       : '';
+    /* et 区选：指令在输入框上方；点 L1/L2 与 S1 同路径进任务面板，不单独置入 prompt */
+    var chipsHtml = chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '';
     barEl = el(
       '<div class="lui-bar' + (etCells ? ' lui-bar-et-entry' : '') + '">' +
+        (etCells ? chipsHtml : '') +
         '<div class="lui-bar-card">' +
           (opts.onBack
             ? '<button type="button" class="lui-bar-back" title="返回">' + icon('arrow_left_s', 16) + '</button>'
@@ -1772,7 +1778,7 @@
           frequentBtn +
           '<button type="button" class="lui-bar-send" title="发送" aria-label="发送" hidden disabled>' + icon('paper_plane', 16) + '</button>' +
         '</div>' +
-        (chips ? '<div class="lui-chips-row"><div class="lui-chips"></div></div>' : '') +
+        (!etCells ? chipsHtml : '') +
         (etCells && !opts.bare ? '<div class="lui-preview-row" hidden></div>' : '') +
       '</div>');
     document.body.appendChild(barEl);
@@ -2399,6 +2405,8 @@
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
       chipEl.addEventListener('mouseenter', function () {
         var chip = chips[+chipEl.getAttribute('data-i')];
+        /* 即时结果类：hover 不置入长 prompt，避免与点击进任务面板两套口径 */
+        if (chip.layer === 'L1' || chip.layer === 'L2') return;
         showInputPreview(chip.prompt || chip.label || '');
       });
       chipEl.addEventListener('mouseleave', function (e) {

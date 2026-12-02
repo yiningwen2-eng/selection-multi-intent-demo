@@ -214,6 +214,7 @@
 .lui-bar-et-entry .lui-chips-row {
   width: 100%; justify-content: flex-start;
   padding-left: 36px; box-sizing: border-box;
+  margin: 0 0 8px;
 }
 .lui-bar-card {
   display: flex; align-items: flex-end; gap: 8px;
