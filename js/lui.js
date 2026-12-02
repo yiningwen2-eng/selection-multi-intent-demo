@@ -226,7 +226,7 @@
     translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本译成英文；若已是英文则译成中文，专有名词保持原样。' },
     batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
     merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角的文字。' },
-    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '提取选区中的文字内容。' },
+    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '提取选中单元格中的文字。' },
     classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列分类，并在旁列写入类别标签。' },
     pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门汇总选中数据，给出合计与占比。' },
     sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序。' }
@@ -256,7 +256,7 @@
     sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中列排序，让数据按从高到低或字母顺序排列。' },
     batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
     to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格里的文本数字转成可计算的数字，显示样式尽量保持不变。' },
-    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '提取选区中的文字内容。' },
+    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '提取选中单元格中的文字。' },
     split: { title: '分列', layer: 'L3', intent: 'edit_struct_split', prompt: '把选中列按逗号、竖线等分隔符拆成多列，原列内容保持不动。' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列中的重复值，用底色标出重复行。' },
     fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
@@ -316,10 +316,10 @@
       return '把' + scope + '的文本译成英文；若已是英文则译成中文，专有名词保持原样。';
     }
     if (id === 'extract') {
-      return '提取' + scope + '中的文字内容。';
+      return '提取' + scope + '中的文字。';
     }
     if (id === 'split') {
-      return '把' + scope + '按逗号、竖线等分隔符拆成多列。';
+      return '把' + scope + '按逗号、竖线等分隔符拆成多列，原列内容保持不动。';
     }
     if (id === 'batch' || id === 'batch_edit') {
       return '按同一规则批量修改' + scope + '的内容，例如统一替换、去掉前缀或改年份。';
@@ -1315,20 +1315,89 @@
       closeBar('task');
     }
   }
-  /* Demo：按目标语言生成译文行 */
-  function demoTranslateLines(ctx, lang) {
-    var parts = String(ctx && ctx.text || '').split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!parts.length) parts = ['选中内容'];
-    var mapZhEn = {
-      '销售部': 'Sales Dept', '市场部': 'Marketing Dept', '综合部': 'General Affairs Dept',
-      '差旅': 'Travel', '招待': 'Entertainment', '办公': 'Office',
-      '客户拜访': 'Customer visit', '渠道沟通': 'Channel communication', '耗材': 'Supplies',
-      '华东拜访': 'East China visit', '备注': 'Remarks', '部门': 'Department', '金额': 'Amount', '科目': 'Category'
-    };
-    return parts.slice(0, 6).map(function (s) {
-      if (lang === 'zh') return s;
-      return mapZhEn[s] || ('EN: ' + s);
+  /* 双向译文表：优先整句，再词组；禁止 EN: 假前缀 */
+  var TRANSLATE_PAIRS = [
+    ['Customer visit in East China', '华东客户拜访'],
+    ['Channel dinner with partner', '渠道伙伴晚宴'],
+    ['Office supplies purchase', '办公用品采购'],
+    ['Shenzhen roadshow travel', '深圳巡展差旅'],
+    ['Campaign sync meeting', '活动同步会议'],
+    ['Renewal discussion travel', '续约沟通差旅'],
+    ['Internal training workshop', '内部培训工作坊'],
+    ['Follow-up customer visit', '客户回访'],
+    ['Appreciation dinner', '答谢宴'],
+    ['Local transportation', '市内交通'],
+    ['Afternoon tea with prospect', '潜客下午茶'],
+    ['Chengdu customer travel', '成都客户差旅'],
+    ['Workstation accessories', '工位配件'],
+    ['Pre-signing hospitality', '签约前招待'],
+    ['Channel quarterly review', '渠道季度复盘'],
+    ['Sales enablement course', '销售赋能课程'],
+    ['Expansion opportunity visit', '扩容机会拜访'],
+    ['Partner appreciation', '伙伴答谢'],
+    ['Monthly office restock', '月度办公补货'],
+    ['Pending itinerary', '行程待定'],
+    ['销售部', 'Sales Dept'], ['市场部', 'Marketing Dept'], ['综合部', 'General Affairs'],
+    ['人资部', 'HR Dept'], ['财务部', 'Finance Dept'],
+    ['差旅', 'Travel'], ['招待', 'Entertainment'], ['办公', 'Office'], ['培训', 'Training'], ['交通', 'Transport'],
+    ['已报销', 'Reimbursed'], ['待发票', 'Awaiting invoice'], ['审批中', 'In approval'], ['草稿', 'Draft'],
+    ['北京', 'Beijing'], ['上海', 'Shanghai'], ['深圳', 'Shenzhen'], ['广州', 'Guangzhou'], ['杭州', 'Hangzhou'], ['成都', 'Chengdu']
+  ];
+  function looksEnglish(text) {
+    var t = String(text || '');
+    var en = (t.match(/[A-Za-z]/g) || []).length;
+    var zh = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
+    return en > zh;
+  }
+  function translateOne(text, toLang) {
+    var s = String(text || '').trim();
+    if (!s) return s;
+    var i, pair, from, to;
+    for (i = 0; i < TRANSLATE_PAIRS.length; i++) {
+      pair = TRANSLATE_PAIRS[i];
+      from = toLang === 'zh' ? pair[0] : pair[1];
+      to = toLang === 'zh' ? pair[1] : pair[0];
+      if (s === from) return to;
+    }
+    /* 整句包含：按长词优先替换 */
+    var out = s;
+    var pairs = TRANSLATE_PAIRS.slice().sort(function (a, b) {
+      var la = toLang === 'zh' ? a[0].length : a[1].length;
+      var lb = toLang === 'zh' ? b[0].length : b[1].length;
+      return lb - la;
     });
+    for (i = 0; i < pairs.length; i++) {
+      pair = pairs[i];
+      from = toLang === 'zh' ? pair[0] : pair[1];
+      to = toLang === 'zh' ? pair[1] : pair[0];
+      if (from && out.indexOf(from) >= 0) out = out.split(from).join(to);
+    }
+    return out;
+  }
+  function demoTranslateLines(ctx, lang) {
+    var entries = liveCellEntries(ctx);
+    var parts = entries.length
+      ? entries.map(function (e) { return String(e.text || '').trim(); }).filter(Boolean)
+      : String(ctx && ctx.text || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!parts.length) return ['（选区无文本）'];
+    return parts.map(function (s) { return translateOne(s, lang); });
+  }
+  function writeTranslateReplace(ctx, lines) {
+    if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
+    var entries = liveCellEntries(ctx);
+    if (!entries.length) return Promise.resolve(false);
+    var chain = Promise.resolve(true);
+    entries.forEach(function (en, i) {
+      var val = lines[i] != null ? lines[i] : '';
+      chain = chain.then(function () {
+        return EditorAPI.apply(cur.tab.id, {
+          type: 'et.fillRange',
+          anchor: colLetter(en.c) + en.r,
+          rows: [[val]]
+        }, ctx);
+      });
+    });
+    return chain.then(function () { return true; });
   }
   function demoCalcValue(ctx, kind) {
     var nums = String(ctx && ctx.text || '').match(/-?\d+(?:\.\d+)?/g) || [];
@@ -1360,6 +1429,11 @@
       value: value
     }, ctx);
   }
+  /* 字段值必须是源文本子串，禁止编造；优先返回原文片段（含「元」等） */
+  function onlyIfInSource(src, val) {
+    if (!val) return '';
+    return String(src).indexOf(String(val)) >= 0 ? String(val) : '';
+  }
   /* 只读选区真实单元格 */
   function liveCellEntries(ctx) {
     if (cur && cur.tab && cur.tab.type === 'et' && window.Editors && Editors.getContext) {
@@ -1382,20 +1456,38 @@
     if (ctx && ctx.cellEntries && ctx.cellEntries.length) return ctx.cellEntries;
     return [];
   }
-  /* 提取文字 = 汇总选区单元格原文（与现网提取一致），不做解析/分列 */
-  function demoExtractText(ctx) {
-    return liveCellEntries(ctx).map(function (en) { return String(en.text || ''); }).filter(Boolean);
-  }
+  /* 提取 = 汇总选区原文（与图2一致），不解析、不改写、不加列名 */
   function demoExtractRows(ctx) {
-    return demoExtractText(ctx).map(function (text, i) {
-      var entries = liveCellEntries(ctx);
-      var en = entries[i] || {};
-      return { r: en.r, c: en.c, text: text, line: text };
-    });
+    var entries = liveCellEntries(ctx);
+    return entries.map(function (en) {
+      var src = String(en.text || '');
+      return {
+        r: en.r,
+        c: en.c,
+        text: src,
+        line: src,
+        cols: [src]
+      };
+    }).filter(function (x) { return !!String(x.line || '').trim(); });
   }
   function demoExtractLines(ctx) {
-    var lines = demoExtractText(ctx);
-    return lines.length ? lines : ['选区内没有文字'];
+    var rows = demoExtractRows(ctx);
+    if (!rows.length) return ['选区内没有可提取的文字'];
+    return rows.map(function (x) { return x.line; });
+  }
+  function demoSplitRows(ctx) {
+    var entries = liveCellEntries(ctx);
+    var rows = [];
+    entries.forEach(function (en) {
+      var chunk = String(en.text || '').trim();
+      if (!chunk || /^(业务标签|联系信息|日期|科目)$/.test(chunk)) return;
+      /* 只按真实分隔符切开，结果段必须来自原文 */
+      if (!/[,，|｜/;；]/.test(chunk)) return;
+      var parts = chunk.split(/[,，|｜/;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (parts.length < 2) return;
+      rows.push({ r: en.r, c: en.c, cols: parts });
+    });
+    return rows.slice(0, 40);
   }
   function colLetter(c) {
     c = Math.max(0, Math.min(25, c | 0));
@@ -1428,15 +1520,13 @@
     }
     return Math.min(rg.c2 + 1, 23);
   }
-  /* 旁列按源行对齐写入：每一源行写到同一行、选区右侧空列 */
+  /* 提取写旁列：原样写入一列，与源行对齐，不加解析列名 */
   function writeExtractBeside(ctx, extractRows) {
     if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
     var rows = extractRows;
     if (!rows || !rows.length) return Promise.resolve(false);
-    var headers = ['姓名', '地区/部门', '电话', '金额'];
-    var startC = findEmptyBesideCol(ctx, headers.length);
-    if (startC > 25) return Promise.resolve(false);
-    /* 兼容旧调用：字符串数组 → 无法行对齐，退化为从选区首行起整列写 */
+    var startC = findEmptyBesideCol(ctx, 1);
+    if (startC > 23) return Promise.resolve(false);
     if (typeof rows[0] === 'string') {
       return EditorAPI.apply(cur.tab.id, {
         type: 'et.fillRange',
@@ -1445,22 +1535,14 @@
       }, ctx).then(function () { return true; });
     }
     var chain = Promise.resolve(true);
-    chain = chain.then(function () {
-      return EditorAPI.apply(cur.tab.id, {
-        type: 'et.fillRange',
-        anchor: colLetter(startC) + '1',
-        rows: [headers]
-      }, ctx);
-    });
     rows.forEach(function (row) {
       if (!row || row.r == null) return;
-      var vals = (row.cols || []).slice();
-      while (vals.length < headers.length) vals.push('');
+      var val = row.line != null ? row.line : ((row.cols && row.cols[0]) || '');
       chain = chain.then(function () {
         return EditorAPI.apply(cur.tab.id, {
           type: 'et.fillRange',
           anchor: colLetter(startC) + row.r,
-          rows: [vals.slice(0, headers.length)]
+          rows: [[val]]
         }, ctx);
       });
     });
@@ -1563,8 +1645,8 @@
     var intent = (item && item.intent) || '';
     var title = (item && (item.title || item.label)) || '';
     var layer = (item && item.layer) || 'L3';
-    /* 提取 = 汇总选区原文供查看/复制；分列不走结果预览 */
-    if (id === 'extract' || intent === 'edit_text_extract' || title === '提取文字') return 'extract';
+    if (id === 'extract' || intent === 'edit_text_extract' || /提取/.test(title)) return 'extract';
+    /* 分列：直接执行写入，不进结果预览面板 */
     if (id === 'split' || intent === 'edit_struct_split' || title === '分列') return '';
     if (layer === 'L1' || /ask_calc|ask_view/.test(intent) || /求和|平均|合计|计数/.test(title)) return 'calc';
     if (/translate/.test(id) || /translate/.test(intent) || /翻译|译成/.test(title)) return 'translate';
@@ -1593,8 +1675,20 @@
     var taskTitle = item.title || (kind === 'translate' ? '翻译' : kind === 'extract' ? '提取文字' : '求和');
     var calcKind = /平均/.test(taskTitle) ? 'avg' : (/计数|个数/.test(taskTitle) ? 'count' : 'sum');
     var calcVal = demoCalcValue(ctx, calcKind);
-    var lang = /中文/.test(taskTitle) ? 'zh' : 'en';
-    var extractLines = kind === 'extract' ? demoExtractText(ctx) : [];
+    /* 翻译：自动检测源文语种，默认译向对立语言；显式「译成中文/英文」优先 */
+    var sampleText = '';
+    if (kind === 'translate') {
+      var liveEntries = liveCellEntries(ctx);
+      sampleText = liveEntries.length
+        ? liveEntries.map(function (e) { return e.text; }).join('\n')
+        : String(ctx && ctx.text || '');
+    }
+    var lang = /中文/.test(taskTitle)
+      ? 'zh'
+      : (/英文|English/.test(taskTitle)
+        ? 'en'
+        : (looksEnglish(sampleText) ? 'zh' : 'en'));
+    var extractRows = kind === 'extract' ? demoExtractRows(ctx) : [];
     var rangeLabel = (ctx && (ctx.a1 || ctx.a1Start)) || '';
     function resultHtml() {
       if (kind === 'translate') {
@@ -1603,13 +1697,12 @@
         }).join('');
       }
       if (kind === 'extract') {
-        if (!extractLines.length) {
-          return '<div class="lui-task-extract-empty">选区内没有文字</div>';
+        if (!extractRows.length) {
+          return '<div class="lui-task-line">选区内没有可提取的文字</div>';
         }
-        /* 现网提取：整段原文汇总，不解析、不加标签 */
-        return '<div class="lui-task-extract-body" data-extract-body>' +
-          esc(extractLines.join('\n')) +
-        '</div>';
+        return extractRows.map(function (row) {
+          return '<div class="lui-task-line">' + esc(row.line) + '</div>';
+        }).join('');
       }
       return '<div class="lui-task-value">' + esc(formatCalcDisplay(calcKind, calcVal)) + '</div>' +
         (rangeLabel ? '<div class="lui-task-range">' + esc(rangeLabel) + '</div>' : '');
@@ -1634,9 +1727,8 @@
         '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
         '<button type="button" class="is-ghost" data-task-regen>重新生成</button>';
     } else if (kind === 'extract') {
-      /* 对齐现网提取：编辑 + 复制，无「写到旁列」、无解析预览 */
-      toolsHtml = '<button type="button" class="is-ghost" data-task-edit>编辑</button>' +
-        '<button type="button" data-task-copy>复制</button>';
+      toolsHtml = '<button type="button" data-task-side>写到旁列</button>' +
+        '<button type="button" class="is-ghost" data-task-copy>复制</button>';
     } else {
       toolsHtml = '<button type="button" data-task-below>写到下方</button>' +
         '<button type="button" data-task-right>写到右侧</button>' +
@@ -1656,11 +1748,10 @@
             : '') +
           '<div class="lui-task-result" data-task-result>' + resultHtml() + '</div>' +
           '<div class="lui-task-tools">' + toolsHtml + '</div>' +
-          (kind === 'extract' ? '' :
           '<div class="lui-task-follow">' +
             '<input class="lui-task-follow-input" type="text" placeholder="继续补充要求…" />' +
             '<button type="button" class="lui-task-follow-send" data-task-send aria-label="发送">' + icon('paper_plane', 14) + '</button>' +
-          '</div>') +
+          '</div>' +
         '</div>' +
       '</div>');
     document.body.appendChild(barEl);
@@ -1672,11 +1763,7 @@
     }
     function copyText() {
       if (kind === 'translate') return demoTranslateLines(ctx, lang).join('\n');
-      if (kind === 'extract') {
-        var body = barEl.querySelector('[data-extract-body]');
-        if (body && body.getAttribute('contenteditable') === 'true') return body.innerText || body.textContent || '';
-        return extractLines.join('\n');
-      }
+      if (kind === 'extract') return extractRows.map(function (r) { return r.line; }).join('\n');
       return String(calcVal);
     }
     barEl.querySelector('[data-task-close]').addEventListener('click', function () { closeTaskLayer(); });
@@ -1702,20 +1789,22 @@
       try { navigator.clipboard.writeText(copyText()); } catch (e) {}
       toastLite('已复制');
     });
-    var editBtn = barEl.querySelector('[data-task-edit]');
-    if (editBtn) editBtn.addEventListener('click', function () {
-      var body = barEl.querySelector('[data-extract-body]');
-      if (!body) return;
-      body.contentEditable = 'true';
-      body.focus();
-      toastLite('可直接改提取内容，再点复制');
-    });
     var regen = barEl.querySelector('[data-task-regen]');
     if (regen) regen.addEventListener('click', function () { refreshResult(); });
     var applyBtn = barEl.querySelector('[data-task-apply]');
     if (applyBtn) applyBtn.addEventListener('click', function () {
-      toastLite('已替换选区（Demo）');
-      closeTaskLayer();
+      var lines = demoTranslateLines(ctx, lang);
+      writeTranslateReplace(ctx, lines).then(function (ok) {
+        toastLite(ok === false ? '替换选区失败' : '已替换选区');
+        closeTaskLayer();
+      });
+    });
+    var sideBtn = barEl.querySelector('[data-task-side]');
+    if (sideBtn) sideBtn.addEventListener('click', function () {
+      writeExtractBeside(ctx, extractRows).then(function (ok) {
+        toastLite(ok === false ? '写到旁列失败' : '已按源行写入旁列');
+        closeTaskLayer();
+      });
     });
     function onWrite(place, label, value) {
       writeCalcBeside(ctx, value != null ? value : calcVal, place).then(function (ok) {
@@ -1731,24 +1820,44 @@
     if (formulaBtn) formulaBtn.addEventListener('click', function () {
       onWrite('below', '已在下方插入公式', calcFormulaFor(calcKind, rangeLabel));
     });
-    var sendFollow = barEl.querySelector('[data-task-send]');
-    if (sendFollow) {
-      sendFollow.addEventListener('click', function () {
-        var v = (barEl.querySelector('.lui-task-follow-input').value || '').trim();
-        if (!v) return;
-        var modeTitle = CALC_MODES.filter(function (m) { return m.id === calcKind; })[0];
-        submit(ctx, (item.prompt || (modeTitle && modeTitle.title) || taskTitle) + '。补充：' + v);
-      });
-      barEl.querySelector('.lui-task-follow-input').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          sendFollow.click();
-        }
-      });
-    }
+    barEl.querySelector('[data-task-send]').addEventListener('click', function () {
+      var v = (barEl.querySelector('.lui-task-follow-input').value || '').trim();
+      if (!v) return;
+      var modeTitle = CALC_MODES.filter(function (m) { return m.id === calcKind; })[0];
+      submit(ctx, (item.prompt || (modeTitle && modeTitle.title) || taskTitle) + '。补充：' + v);
+    });
+    barEl.querySelector('.lui-task-follow-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        barEl.querySelector('[data-task-send]').click();
+      }
+    });
     return true;
   }
 
+  function isSplitItem(item) {
+    item = resolveRecItem(item) || item;
+    var id = (item && item.id) || '';
+    var intent = (item && item.intent) || '';
+    var title = (item && (item.title || item.label)) || '';
+    return id === 'split' || intent === 'edit_struct_split' || title === '分列';
+  }
+  function runSplitDirect(ctx) {
+    if (cur && cur.tab && cur.tab.type === 'et' && window.Editors && Editors.getContext) {
+      var liveCtx = Editors.getContext(cur.tab);
+      if (liveCtx && liveCtx.type === 'cells') ctx = liveCtx;
+    }
+    closeLiteRec(false, true);
+    closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip();
+    var rows = demoSplitRows(ctx);
+    if (!rows.length) {
+      toastLite('选区内没有可用分隔符拆开的内容');
+      return;
+    }
+    writeSplitBeside(ctx, rows).then(function (ok) {
+      toastLite(ok === false ? '分列失败' : '已分列写入旁列（原选区未改）');
+    });
+  }
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     item = resolveRecItem(item, ctx);
@@ -1757,6 +1866,11 @@
     var id = item.id || '';
     if (BUILD_CMD_IDS[id] || action === 'open_build_sidebar') {
       openBuildSidebar(ctx, item);
+      return;
+    }
+    /* 分列：直接写旁列，不打开结果预览面板 */
+    if (isSplitItem(item)) {
+      runSplitDirect(ctx);
       return;
     }
     if (showLayerTask(ctx, item)) return;
@@ -2906,10 +3020,10 @@
         input.value = chip.prompt || chip.label || '';
         afterFill();
         if (previewVariant()) showPreviewForItem(ctx, chip);
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      });
-    });
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          });
+        });
     input.addEventListener('input', function onUserType() {
       if (previewActive) {
         previewActive = false;
