@@ -2799,14 +2799,27 @@
       setTimeout(function () { combo.focus(); }, 0);
     }
     Array.prototype.forEach.call(cmdManageEl.querySelectorAll('[data-close]'), function (x) {
-      x.addEventListener('click', closeCmdManage);
+      x.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCmdManage();
+      });
     });
-    /* 返回：关掉管理页，回到「常用指令」轻量面板（置顶列表 + 更多指令） */
+    /* 返回：关管理层；底层「常用指令」轻量面板仍在（或由 onBack 重新展开） */
     var backBtn = cmdManageEl.querySelector('[data-back]');
     if (backBtn) {
-      backBtn.addEventListener('click', function () {
+      backBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      backBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
         closeCmdManage();
-        if (typeof onBack === 'function') onBack();
+        /* 延后一拍，避免遮罩移除后同一次点击穿透又把轻量面板关掉 */
+        setTimeout(function () {
+          if (typeof onBack === 'function') onBack();
+        }, 0);
       });
     }
     paint();
@@ -2922,8 +2935,10 @@
       });
       var more = menu.querySelector('[data-open-manage]');
       if (more) more.addEventListener('click', function (e) {
+        e.preventDefault();
         e.stopPropagation();
-        closeMenu();
+        /* 轻量面板保持展开，盖上管理层；点返回只卸管理层，即回到图2 */
+        if (menu.hidden) openMenu();
         openCmdManage(fillFromItem, wrap, function () {
           openMenu();
         });
@@ -2940,11 +2955,19 @@
       e.stopPropagation();
       if (menu.hidden) openMenu(); else closeMenu();
     });
+    var reopenGuardUntil = 0;
     document.addEventListener('mousedown', function onDoc(e) {
       if (!root.isConnected) { document.removeEventListener('mousedown', onDoc); return; }
+      if (Date.now() < reopenGuardUntil) return;
       if (cmdManageEl && cmdManageEl.contains(e.target)) return;
       if (!wrap.contains(e.target)) closeMenu();
     });
+    /* 暴露给返回：短暂忽略 document 关闭，防止点击穿透 */
+    var _openMenu = openMenu;
+    openMenu = function () {
+      reopenGuardUntil = Date.now() + 320;
+      _openMenu();
+    };
   }
 
   /* 多行时向上长高：卡在推荐行顶不变，整框 top 上移 */
