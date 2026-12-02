@@ -199,14 +199,16 @@
   /* 短指令库：条上只显示短标题；点后把针对性 prompt 填进输入框。按选区 shape 取子集，禁止一刀切建表/填表/样式 */
   /* 短指令池：对齐 PC 解密 language 聚类 + funcclick.tab（2026-10-30~11-28） */
   var SHORT_CMDS = {
-    tidy: { title: '整理数据', contentType: 'instruction', prompt: '帮我整理选中的数据：对齐列、去重、补齐空缺，并标出异常行' },
+    tidy: { title: '整理数据', contentType: 'instruction', prompt: '整理选中区域，清理空白与明显异常，不改业务含义。' },
     calc: { title: '计算分析', contentType: 'instruction', prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常' },
-    beautify: { title: '美化表格', contentType: 'style', prompt: '美化选中表格：表头加粗、斑马纹、边框与对齐统一，不改动数据' },
-    clone: { title: '做同款', contentType: 'create_table', prompt: '按选中区域的表头与结构，在新工作表做一张同款台账表' },
-    chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成合适的图表，并说明为什么选这种图' },
-    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下填写合理的示例明细行，保持科目与金额口径一致' },
+    beautify: { title: '美化表格', contentType: 'style', prompt: '美化选中区域，统一字体、边框与对齐，不改数据。' },
+    create: { title: '新建表格', contentType: 'create_table', prompt: '在选区锚点起新建一张表' },
+    clone: { title: '做同款', contentType: 'create_table', prompt: '按选区结构生成同款表' },
+    chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选区生成图表。' },
+    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下生成明细行' },
     fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
-    template: { title: '套模板', contentType: 'template', prompt: '把选中区域套成费用台账模板（日期/科目/金额/部门/备注）' },
+    /* template 已废弃：无预置模板库，禁止推荐「套模板」 */
+    template: { title: '套模板', contentType: 'template', prompt: '按选区结构生成可用表' },
     rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '优化选中表头命名：更短、可排序、便于筛选；保持原列含义不变' },
     freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，滚动时表头始终可见' },
     header_style: { title: '强调表头', contentType: 'style', prompt: '给选中表头加粗、底色区分，并统一对齐，不改下方数据' },
@@ -249,24 +251,57 @@
     merge: { title: '合并单元格', intent: 'edit_struct', prompt: '合并选中单元格并居中，保留左上角文本；有冲突先提示' },
     center_span: { title: '跨列居中', intent: 'edit_struct', prompt: '对选中区域做跨列居中，不改动文本内容' },
     mark_red: { title: '条件标色', layer: 'L3', intent: 'edit_style_mark', prompt: '将选中区域中符合条件的数值标为红色（可先按大于阈值）' },
-    beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域：同类内容的字体、颜色、边框、对齐保持一致，不改数据' },
+    beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域，统一字体、边框与对齐，不改数据。' },
     unhide: { title: '取消隐藏', intent: 'edit_style', prompt: '取消选中范围内被隐藏的行或列' },
     row_height: { title: '调节行距', intent: 'edit_style', prompt: '根据字数调节选中区域行高，使内容完整可见' },
-    tidy: { title: '整理数据', intent: 'tidy', prompt: '帮我整理选中的数据：对齐、去重、清理空白，并标出异常' },
+    tidy: { title: '整理数据', intent: 'tidy', prompt: '整理选中区域，清理空白与明显异常，不改业务含义。' },
     sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中关键列排序' },
     batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
     to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格中的文本数字转为可计算数字，保留显示口径' },
     extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
     split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
-    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下填写合理示例明细' },
-    clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选中表头与结构生成同款表' },
-    template: { title: '套模板', layer: 'L3', intent: 'build_table_template', prompt: '按选中区域套成可用表模板' },
+    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下生成明细行' },
+    create: { title: '新建表格', layer: 'L3', intent: 'build_table_create', prompt: '在选区锚点起新建一张表' },
+    clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选区结构生成同款表' },
+    chart: { title: '生成图表', layer: 'L3', intent: 'build_chart', prompt: '根据选区生成图表' },
+    /* 废弃：无预置模板库，不得进入默认四条 */
+    template: { title: '套模板', layer: 'L3', intent: 'build_table_template', prompt: '按选区结构生成可用表' },
     explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话解释选中公式在算什么，并指出依赖单元格' },
     check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域公式错误与不一致引用，列出问题' }
   };
 
-  function shortCmd(id) {
+  var BUILD_CMD_IDS = { create: 1, clone: 1, fill_form: 1, chart: 1 };
+
+  /* 置入文案：只写任务句；缺材料引导不进文案（§4） */
+  function buildCmdPrompt(id, ctx) {
+    ctx = ctx || {};
+    var anchor = ctx.anchorA1 || ctx.a1Start || 'A1';
+    var range = ctx.rangeA1 || ctx.a1 || anchor;
+    var headers = ctx.headerCells || [];
+    if (id === 'create') {
+      return '在 ' + anchor + ' 起新建一张表，列和内容按下列需求生成：费用台账，含日期、科目、金额、部门';
+    }
+    if (id === 'clone') {
+      return '按选区 ' + range + ' 的结构，在 ' + anchor + ' 起生成一张同款表。';
+    }
+    if (id === 'fill_form') {
+      return '按表头「' + (headers.length ? headers.join('、') : '（表头）') + '」向下生成明细行，写在表头下方，表头保持不变。';
+    }
+    if (id === 'chart') {
+      return '根据选区 ' + range + ' 生成图表。';
+    }
+    if (id === 'beautify') {
+      return '美化选中区域，统一字体、边框与对齐，不改数据。';
+    }
+    if (id === 'tidy') {
+      return '整理选中区域，清理空白与明显异常，不改业务含义。';
+    }
+    var s = RULE_CMDS[id] || SHORT_CMDS[id];
+    return (s && s.prompt) || '';
+  }
+
+  function shortCmd(id, ctx) {
     var s = RULE_CMDS[id] || SHORT_CMDS[id];
     if (!s) return null;
     return {
@@ -274,15 +309,15 @@
       title: s.title,
       label: s.title,
       short: s.title,
-      prompt: s.prompt,
+      prompt: buildCmdPrompt(id, ctx),
       contentType: s.contentType,
       intent: s.intent || id,
       layer: s.layer || 'L3',
-      action: 'fill_prompt'
+      action: BUILD_CMD_IDS[id] ? 'open_build_sidebar' : 'fill_prompt'
     };
   }
-  function shortCmds(ids) {
-    return ids.map(shortCmd).filter(Boolean).slice(0, 4);
+  function shortCmds(ids, ctx) {
+    return ids.map(function (id) { return shortCmd(id, ctx); }).filter(Boolean).slice(0, 4);
   }
 
   /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
@@ -304,24 +339,60 @@
     }
   };
 
-  /* 按选区 shape 分轨：先用明确场景序列，再按 intent 去重和兜底补齐。
-     规则依据真实手写高频：求和、合并、翻译、向下填充、条件标红；
-     建表类只在空白/仅表头场景出现。 */
+  /* 按选区 shape 分轨。建表类（create/clone/fill_form/chart）只出现在
+     empty_block / header_only / header_sparse；密实明细禁止出现。 */
   function liteIdsForShape(shape, ctx) {
     ctx = ctx || {};
     var emptyish = ctx.emptyRatio >= 0.35;
+    var headers = ctx.headerCells || [];
     var ids;
-    /* 内容信号优先：可提取/可分列才推；纯短文本不推提取/分列 */
+    /* 空白/仅表头机制优先：不被 canExtract/canSplit 抢走 */
+    if (shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse') {
+      if (shape === 'empty_block') {
+        ids = ['create'];
+        if (ctx.hasStructure) ids.push('clone');
+        else ids.push('beautify');
+        ids.push('beautify', 'tidy');
+      } else if (shape === 'header_only') {
+        ids = [];
+        if (headers.length >= 1) ids.push('fill_form');
+        if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
+        ids.push('create', 'beautify');
+      } else {
+        /* header_sparse */
+        ids = [];
+        if (headers.length >= 1) ids.push('fill_form');
+        if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
+        if (ctx.hasPlottableData) ids.push('chart');
+        else ids.push('beautify');
+        ids.push('create');
+      }
+      /* 去重并凑满四条（只用 beautify/tidy 编辑兜底，不塞建表空话） */
+      var seen = {};
+      var uniq = [];
+      ids.forEach(function (id) {
+        if (!id || seen[id]) return;
+        /* 展示前提：缺材料不出 */
+        if (id === 'fill_form' && headers.length < 1) return;
+        if (id === 'clone' && !(ctx.hasStructure || headers.length >= 1)) return;
+        if (id === 'chart' && !ctx.hasPlottableData) return;
+        if (id === 'template') return;
+        seen[id] = true;
+        uniq.push(id);
+      });
+      ['beautify', 'tidy'].forEach(function (pad) {
+        if (uniq.length >= 4) return;
+        if (!seen[pad]) { seen[pad] = true; uniq.push(pad); }
+      });
+      return uniq.slice(0, 4);
+    }
+    /* 内容信号：可提取/可分列才推；纯短文本不推提取/分列 */
     if (ctx.canExtract) {
       ids = ['extract', 'tidy', 'batch', 'translate'];
     } else if (ctx.canSplit) {
       ids = ['split', 'tidy', 'batch', 'dedupe'];
     } else {
       switch (shape) {
-        case 'empty_block':
-          ids = ['template', 'fill_form', 'clone', 'beautify']; break;
-        case 'header_only':
-          ids = ['fill_form', 'clone', 'beautify', 'tidy']; break;
         case 'header_with_body':
           ids = emptyish
             ? ['fill_down', 'tidy', 'sum', 'beautify']
@@ -359,8 +430,10 @@
           ids = ['sum', 'tidy', 'beautify', 'sort']; break;
       }
     }
-    if (emptyish && shape !== 'empty_block' && shape !== 'header_only' &&
-        shape !== 'header_with_body' && ids.indexOf('fill_down') < 0 && !ctx.canExtract && !ctx.canSplit) {
+    /* 密实明细：强制剔除建表类 */
+    ids = ids.filter(function (id) { return !BUILD_CMD_IDS[id] && id !== 'template'; });
+    if (emptyish && shape !== 'header_with_body' &&
+        ids.indexOf('fill_down') < 0 && !ctx.canExtract && !ctx.canSplit) {
       ids.splice(1, 0, 'fill_down');
     }
     if (ctx.selectionType === 'column' && ctx.sizeBucket === '1000_plus' && ctx.numCount > 0) {
@@ -435,11 +508,17 @@
     if (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row') {
       return [tidyRow, mark, fmtRow];
     }
-    if (shape === 'empty_block' || shape === 'header_only') {
+    if (shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse') {
       var boost = [];
-      if (SHORT_CMDS.fill) boost.push({ label: SHORT_CMDS.fill.title, prompt: SHORT_CMDS.fill.prompt, contentType: 'fill' });
-      if (SHORT_CMDS.template) boost.push({ label: SHORT_CMDS.template.title, prompt: SHORT_CMDS.template.prompt, contentType: 'template' });
-      if (SHORT_CMDS.clone) boost.push({ label: SHORT_CMDS.clone.title, prompt: SHORT_CMDS.clone.prompt, contentType: 'create_table' });
+      if (shape !== 'empty_block' && SHORT_CMDS.fill) {
+        boost.push({ label: '填表明细', prompt: buildCmdPrompt('fill_form', ctx), contentType: 'fill' });
+      }
+      if (SHORT_CMDS.create) {
+        boost.push({ label: '新建表格', prompt: buildCmdPrompt('create', ctx), contentType: 'create_table' });
+      }
+      if (SHORT_CMDS.clone) {
+        boost.push({ label: SHORT_CMDS.clone.title, prompt: buildCmdPrompt('clone', ctx), contentType: 'create_table' });
+      }
       return boost.concat([beautify, tidy2d]).slice(0, 4);
     }
     if (shape === 'formula_block') {
@@ -457,39 +536,38 @@
     if (!cur || !cur.tab || cur.tab.type !== 'et' || ctx.type !== 'cells') {
       var tabType = cur && cur.tab ? cur.tab.type : 'et';
       var legacy = ((CHIPS[tabType] || {})[ctx.type] || (CHIPS[tabType] || {}).cursor) || [];
-      if (!cur || !cur.tab) return { lite: shortCmds(liteIdsForShape(ctx.shape, ctx)).slice(0, 4), full: [], shape: ctx.shape };
+      if (!cur || !cur.tab) return { lite: shortCmds(liteIdsForShape(ctx.shape, ctx), ctx).slice(0, 4), full: [], shape: ctx.shape };
       return { lite: legacy.slice(0, 3), full: legacy };
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
     var ids = liteIdsForShape(shape, ctx);
     var seenIntent = {};
     var selected = [];
+    var buildShape = shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse';
     ids.forEach(function (id) {
       var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
-      var intent = cmd && (cmd.intent || id);
-      /* 规则表中的同类动作（如“翻译/提取”）允许并列：
-         它们是不同用户任务；这里只拦截同一 id 的重复注入。 */
       if (!cmd || seenIntent[id]) return;
+      if (!buildShape && (BUILD_CMD_IDS[id] || id === 'template')) return;
       seenIntent[id] = true;
       selected.push(id);
     });
-    var fallback = (ctx.emptyRatio >= 0.35 && shape !== 'numeric_col' && shape !== 'text_col')
-      ? ['sum', 'tidy', 'beautify', 'batch']
+    var fallback = buildShape
+      ? ['beautify', 'tidy']
       : ['sum', 'tidy', 'beautify', 'batch'];
     fallback.forEach(function (id) {
       if (selected.length >= 4) return;
       var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
-      var intent = cmd && (cmd.intent || id);
       if (cmd && !seenIntent[id]) {
         seenIntent[id] = true;
         selected.push(id);
       }
     });
-    var lite = shortCmds(selected).slice(0, 4);
+    var lite = shortCmds(selected, ctx).slice(0, 4);
     while (lite.length < 4) {
-      var extra = shortCmd('sum_view');
-      if (!lite.some(function (x) { return x.id === extra.id; })) lite.push(extra);
-      else break;
+      var padId = buildShape ? (lite.some(function (x) { return x.id === 'tidy'; }) ? 'beautify' : 'tidy') : 'sum_view';
+      var extra = shortCmd(padId, ctx);
+      if (!extra || lite.some(function (x) { return x.id === extra.id; })) break;
+      lite.push(extra);
     }
     /* S1/hover/S2 同一套短标题；推荐替掉现网固定二级，不再挂 subs */
     var full = lite.map(function (c) {
@@ -501,7 +579,7 @@
         layer: c.layer || 'L3',
         id: c.id,
         intent: c.intent,
-        action: 'fill_prompt',
+        action: c.action || 'fill_prompt',
         desc: c.prompt || title,
         subs: null
       };
@@ -1262,7 +1340,7 @@
       rows: rows
     }, ctx).then(function () { return true; });
   }
-  function resolveRecItem(item) {
+  function resolveRecItem(item, ctx) {
     if (!item) return item;
     var title = item.title || item.label || '';
     var id = item.id || '';
@@ -1277,19 +1355,52 @@
       if (!id && /平均/.test(title)) id = 'avg';
       if (!id && /计数|个数/.test(title)) id = 'count';
       if (!id && title === '分列') id = 'split';
+      if (!id && title === '新建表格') id = 'create';
+      if (!id && title === '填表明细') id = 'fill_form';
+      if (!id && title === '做同款') id = 'clone';
+      if (!id && title === '生成图表') id = 'chart';
     }
     var rule = id && RULE_CMDS[id];
     if (!rule) return item;
+    var prompt = (ctx && BUILD_CMD_IDS[id]) || id === 'beautify' || id === 'tidy'
+      ? buildCmdPrompt(id, ctx)
+      : (item.prompt || rule.prompt);
     return {
       id: id,
       title: rule.title,
       label: rule.title,
-      prompt: item.prompt || rule.prompt,
+      prompt: prompt,
       contentType: item.contentType || rule.contentType,
       intent: rule.intent || item.intent || id,
       layer: rule.layer || item.layer || 'L3',
-      action: item.action || 'fill_prompt'
+      action: item.action || (BUILD_CMD_IDS[id] ? 'open_build_sidebar' : 'fill_prompt')
     };
+  }
+
+  /* 建表类：开侧栏 + 挂选区引用 + 置入任务文案，不自动发送、不打开建表面板 */
+  function openBuildSidebar(ctx, item) {
+    if (!cur || !cur.tab || !window.Agent) return;
+    item = resolveRecItem(item, ctx) || item;
+    closeLiteRec(false, true);
+    closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip(); closeTaskLayer();
+    if (barEl) closeBar('replace');
+    var intentId = item.id || '';
+    if (intentId === 'fill') intentId = 'fill_form';
+    var prompt = item.prompt || buildCmdPrompt(intentId, ctx);
+    var meta = {
+      entry_source: 'ai_canvas_selection_build',
+      intent: intentId,
+      anchor_cell: (ctx && (ctx.anchorA1 || ctx.a1Start)) || '',
+      anchor_range: (ctx && (ctx.rangeA1 || ctx.a1)) || '',
+      header_row: (ctx && ctx.headerCells) || [],
+      prefill_prompt: prompt,
+      range: ctx && ctx.range,
+      a1Start: ctx && (ctx.anchorA1 || ctx.a1Start),
+      a1: ctx && (ctx.rangeA1 || ctx.a1),
+      type: 'cells'
+    };
+    if (!Agent.isOpen()) Agent.toggle();
+    Agent.prepareCompose(cur.tab.id, prompt, meta);
   }
   function taskKindOf(item) {
     item = resolveRecItem(item) || item;
@@ -1306,7 +1417,7 @@
   /* 本期直接出结果三类：A 聚合问数 / B 翻译 / C 提取。确认动作不含「仅查看」。 */
   function showLayerTask(ctx, item) {
     closeTaskLayer();
-    item = resolveRecItem(item);
+    item = resolveRecItem(item, ctx);
     var kind = taskKindOf(item);
     if (!kind) return false;
     closeLiteRec(false, true);
@@ -1475,11 +1586,16 @@
 
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
-    item = resolveRecItem(item);
+    item = resolveRecItem(item, ctx);
     var action = item.action || '';
     var text = item.prompt || item.label || item.title || '';
+    var id = item.id || '';
+    if (BUILD_CMD_IDS[id] || action === 'open_build_sidebar') {
+      openBuildSidebar(ctx, item);
+      return;
+    }
     if (showLayerTask(ctx, item)) return;
-    /* 短指令 / 填入输入框：点后展开完整态并把具体内容写入输入框 */
+    /* beautify/tidy 等：只写入圈选输入框，不强制开建表侧栏 */
     if (action === 'fill_prompt' || fromLite) {
       openBar(ctx, text);
       if (previewVariant()) showPreviewForItem(ctx, item);
@@ -1499,7 +1615,7 @@
   function previewKind(item) {
     var s = String((item && (item.title || item.label || '')) + ' ' + (item && item.contentType || ''));
     if (/美化|样式|格式/.test(s)) return 'style';
-    if (/模板|同款|套用/.test(s)) return 'template';
+    if (/同款|新建表格|填表明细/.test(s)) return 'template';
     if (/汇总|趋势|图表|看板/.test(s)) return 'chart';
     return '';
   }
@@ -2611,7 +2727,11 @@
         clearInputPreview();
       });
       chipEl.addEventListener('click', function () {
-        var chip = resolveRecItem(chips[+chipEl.getAttribute('data-i')]);
+        var chip = resolveRecItem(chips[+chipEl.getAttribute('data-i')], ctx);
+        if (BUILD_CMD_IDS[chip.id] || chip.action === 'open_build_sidebar') {
+          openBuildSidebar(ctx, chip);
+          return;
+        }
         if (showLayerTask(ctx, chip)) return;
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
@@ -2621,10 +2741,10 @@
         input.value = chip.prompt || chip.label || '';
         afterFill();
         if (previewVariant()) showPreviewForItem(ctx, chip);
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-          });
-        });
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      });
+    });
     input.addEventListener('input', function onUserType() {
       if (previewActive) {
         previewActive = false;

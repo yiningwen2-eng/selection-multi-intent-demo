@@ -65,6 +65,7 @@
         '<div class="ag-body"></div>' +
         '<div class="ag-foot">' +
           '<div class="ag-input-card">' +
+            '<div class="ag-ctx-chips" hidden></div>' +
             '<textarea class="ag-input" rows="2" placeholder="请输入任务，交给我来帮你完成"></textarea>' +
             '<div class="ag-input-row">' +
               '<button type="button" class="ag-icon-btn" title="附件（仅视觉）" aria-label="添加附件">' + icon('insert', 16) + '</button>' +
@@ -80,6 +81,8 @@
     view.body = aside.querySelector('.ag-body');
     view.input = aside.querySelector('.ag-input');
     view.send = aside.querySelector('.ag-send');
+    view.ctxChips = aside.querySelector('.ag-ctx-chips');
+    if (s.pendingBuild) renderCtxChips(s, s.pendingBuild);
 
     /* 对话区：无消息 → 欢迎区；有消息 → 按数据重建 */
     if (s.messages.length === 0) {
@@ -158,6 +161,54 @@
   Agent.isOpen = function () {
     var tab = App.tabs.filter(function (t) { return t.id === App.activeId; })[0];
     return !!tab && !sessionOf(tab).collapsed;
+  };
+
+  function escChip(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderCtxChips(s, meta) {
+    if (!s.view || !s.view.ctxChips) return;
+    var host = s.view.ctxChips;
+    if (!meta || meta.entry_source !== 'ai_canvas_selection_build') {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    var bits = [];
+    if (meta.anchor_range) bits.push('选区 ' + meta.anchor_range);
+    if (meta.header_row && meta.header_row.length) {
+      bits.push('表头 ' + meta.header_row.slice(0, 8).join('、'));
+    }
+    if (!bits.length && meta.anchor_cell) bits.push('锚点 ' + meta.anchor_cell);
+    host.innerHTML = bits.map(function (b) {
+      return '<span class="ag-ctx-chip">' + escChip(b) + '</span>';
+    }).join('');
+    host.hidden = !bits.length;
+  }
+
+  /* 建表类点击：开侧栏、挂选区引用芯片、置入文案，不自动发送 */
+  Agent.prepareCompose = function (tabId, text, meta) {
+    var tab = App.tabs.filter(function (t) { return t.id === tabId; })[0];
+    if (!tab) return;
+    var s = sessionOf(tab);
+    s.collapsed = false;
+    s.pendingBuild = meta || null;
+    if (s.view) {
+      s.view.aside.classList.remove('is-collapsed');
+      renderCtxChips(s, s.pendingBuild);
+      s.view.input.value = text || '';
+      syncInput(s);
+      s.view.input.focus();
+      var v = s.view.input.value || '';
+      var colon = v.indexOf('：');
+      if (colon >= 0 && meta && (meta.intent === 'create' || meta.intent === 'build_table_create')) {
+        s.view.input.setSelectionRange(colon + 1, v.length);
+      } else {
+        s.view.input.setSelectionRange(v.length, v.length);
+      }
+    }
   };
 
   /* 文内 LUI 分流入口：等价于用户在侧边栏输入 text 并发送。
@@ -418,7 +469,103 @@
   function trySend(s) {
     var text = (s.view ? s.view.input.value : '').trim();
     if (!text || s.processing) return;
-    send(s, text);
+    var buildMeta = s.pendingBuild || null;
+    send(s, text, buildMeta);
+  }
+
+  function demoExpenseRows() {
+    return [
+      ['日期', '科目', '金额', '部门'],
+      ['2026-03-01', '差旅', '1280', '销售部'],
+      ['2026-03-02', '招待', '860', '市场部'],
+      ['2026-03-03', '办公', '320', '综合部'],
+      ['2026-03-04', '差旅', '2140', '销售部']
+    ];
+  }
+
+  function demoFillRows(headers) {
+    var h = (headers && headers.length) ? headers.slice() : ['日期', '科目', '金额', '部门'];
+    var samples = [
+      ['2026-03-01', '差旅', '1280', '销售部', '周可', '北京'],
+      ['2026-03-02', '招待', '860', '市场部', '沈岚', '上海'],
+      ['2026-03-03', '办公', '320', '综合部', '韩磊', '北京'],
+      ['2026-03-04', '差旅', '2140', '销售部', '许宁', '广州'],
+      ['2026-03-05', '培训', '5600', '人资部', '梁舟', '北京']
+    ];
+    return samples.slice(0, 4).map(function (row) {
+      return h.map(function (_, i) { return row[i] != null ? String(row[i]) : ''; });
+    });
+  }
+
+  function scriptFromBuildMeta(meta, text) {
+    var intent = meta.intent || '';
+    if (intent === 'build_table_create') intent = 'create';
+    if (intent === 'build_table_clone') intent = 'clone';
+    if (intent === 'build_fill') intent = 'fill_form';
+    if (intent === 'build_chart') intent = 'chart';
+    var anchor = meta.anchor_cell || meta.a1Start || 'A1';
+    var range = meta.anchor_range || meta.a1 || anchor;
+    var headers = meta.header_row || [];
+    if (intent === 'create') {
+      var rows = demoExpenseRows();
+      return {
+        steps: [
+          { type: 'thinking', content: '按用户需求在锚点生成新表结构与示例行。' },
+          { type: 'tool_call', toolName: 'create_table', content: '在 ' + anchor + ' 写入表头与示例明细',
+            action: { type: 'et.fillRange', anchor: anchor, rows: rows } },
+          { type: 'tool_call', toolName: 'format_header', content: '设置表头样式',
+            action: { type: 'et.highlightRows', rows: [parseInt(String(anchor).replace(/\D/g, ''), 10) || 1], color: 'header' } },
+          { type: 'done', content: '已在 ' + anchor + ' 起生成示例费用台账（表头+4 行明细）。可继续改需求或让我补行。' }
+        ]
+      };
+    }
+    if (intent === 'clone') {
+      var cloneHeader = headers.length ? headers : ['列1', '列2', '列3', '列4'];
+      var cloneRows = [cloneHeader].concat(demoFillRows(cloneHeader).slice(0, 3));
+      return {
+        steps: [
+          { type: 'thinking', content: '读取选区 ' + range + ' 的结构，在锚点生成同款表。' },
+          { type: 'tool_call', toolName: 'clone_structure', content: '按选区结构写入同款表',
+            action: { type: 'et.fillRange', anchor: anchor, rows: cloneRows } },
+          { type: 'done', content: '已按选区 ' + range + ' 的结构在 ' + anchor + ' 生成同款表。' }
+        ]
+      };
+    }
+    if (intent === 'fill_form') {
+      var fillRows = demoFillRows(headers);
+      var headerRow = parseInt(String(anchor).replace(/\D/g, ''), 10) || 1;
+      var bodyAnchor = String(anchor).replace(/\d+$/, String(headerRow + 1));
+      return {
+        steps: [
+          { type: 'thinking', content: '按表头向下生成明细，表头保持不变。' },
+          { type: 'tool_call', toolName: 'fill_form_rows', content: '在表头下方写入 ' + fillRows.length + ' 行明细',
+            action: { type: 'et.fillRange', anchor: bodyAnchor, rows: fillRows } },
+          { type: 'done', content: '已按表头向下生成 ' + fillRows.length + ' 行示例明细，表头未改动。' }
+        ]
+      };
+    }
+    if (intent === 'chart') {
+      return {
+        steps: [
+          { type: 'thinking', content: '根据选区 ' + range + ' 生成图表占位。' },
+          { type: 'tool_call', toolName: 'create_chart', content: '生成选区图表',
+            action: {
+              type: 'et.placeChart',
+              name: '选区图表',
+              dataRange: range,
+              series: [
+                { label: '差旅', value: 42 },
+                { label: '招待', value: 28 },
+                { label: '办公', value: 18 },
+                { label: '培训', value: 35 }
+              ]
+            }
+          },
+          { type: 'done', content: '已根据选区 ' + range + ' 生成图表占位，可继续调整系列或样式。' }
+        ]
+      };
+    }
+    return null;
   }
 
   /* 欢迎区 → 对话区（send / Agent.record 共用）：确保 view.msgsEl/anchor 存在 */
@@ -438,8 +585,13 @@
     ensureMsgs(s); // 欢迎区 → 对话区
     if (s.view) { s.view.input.value = ''; }
 
+    var buildMeta = (ctx && ctx.entry_source === 'ai_canvas_selection_build') ? ctx : (s.pendingBuild || null);
+    s.pendingBuild = null;
+    renderCtxChips(s, null);
+
+    var playCtx = buildMeta || ctx || null;
     var um = { role: 'user', text: text };
-    var am = { role: 'ai', streaming: true, steps: [], ctx: ctx || null }; // ctx: 文内剧本 action 坐标注入用
+    var am = { role: 'ai', streaming: true, steps: [], ctx: playCtx }; // ctx: 文内剧本 action 坐标注入用
     s.messages.push(um, am);
     if (s.view) {
       s.view.msgsEl.appendChild(userMsg(um));
@@ -449,7 +601,8 @@
     syncInput(s);
     scrollToEnd(s, true);
 
-    play(s, am, route(s.type, text));
+    var script = buildMeta ? scriptFromBuildMeta(buildMeta, text) : null;
+    play(s, am, script || route(s.type, text));
   }
 
   /* 关键词路由：命中剧本；否则兜底（改这里：匹配规则）。

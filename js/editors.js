@@ -1404,13 +1404,35 @@
       }
       var filled = Math.max(1, total - empty);
       var emptyRatio = total ? empty / total : 1;
+      /* 圈选空白/仅表头机制：表头材料 + 结构/可绘信号 */
+      var headerCells = [];
+      for (var hc = rg.c1; hc <= rg.c2; hc++) {
+        var hv = m.cells[etAddr(rg.r1, hc)];
+        if (hv != null && String(hv).trim() !== '') headerCells.push(String(hv).trim());
+      }
+      var hasHeader = !!(markedHeader || headerLike || headerCells.length >= 1 && (
+        rows === 1 || firstRowFilled / Math.max(1, firstRowTotal) >= 0.6
+      ));
+      var belowEmpty = 0, belowTotal = 0;
+      for (var br = rg.r1 + 1; br <= rg.r2; br++) {
+        for (var bc = rg.c1; bc <= rg.c2; bc++) {
+          belowTotal++;
+          if (!m.cells[etAddr(br, bc)]) belowEmpty++;
+        }
+      }
+      var onlyHeader = hasHeader && (rows === 1 || (belowTotal > 0 && belowEmpty / belowTotal >= 0.85));
+      var hasStructure = headerCells.length >= 1 || onlyHeader ||
+        (rows >= 2 && cols >= 2 && firstRowFilled >= 2 && emptyRatio >= 0.35);
+      var hasPlottableData = numCount >= 2;
       var shape = 'data_block';
       if (isWholeCol && cols === 1) shape = 'whole_col';
       else if (isWholeRow && rows === 1) shape = 'whole_row';
       else if (isWholeRow) shape = 'multi_row';
       else if (formulaCount >= 2 || (formulaCount >= 1 && filled <= 8 && formulaCount / filled >= 0.25)) shape = 'formula_block';
-      else if (emptyRatio >= 0.75) shape = 'empty_block';
-      else if (markedHeader || (rows === 1 && headerLike)) shape = 'header_only';
+      /* 空白/仅表头优先于普通明细分轨：有表头材料时不进 empty_block */
+      else if (onlyHeader) shape = 'header_only';
+      else if (emptyRatio >= 0.75 && !hasHeader) shape = 'empty_block';
+      else if (hasHeader && emptyRatio >= 0.35) shape = 'header_sparse';
       else if (headerLike) shape = 'header_with_body';
       else if (cols === 1 && rows >= 2 && numCount >= textCount && numCount > 0) shape = 'numeric_col';
       else if (cols === 1 && rows >= 2) shape = 'text_col';
@@ -1444,9 +1466,13 @@
       var size = rows * cols;
       var sizeBucket = size <= 10 ? '2_10' : size <= 100 ? '11_100' : size <= 1000 ? '101_1000' : '1000_plus';
       var selectionType = isWholeCol ? 'column' : isWholeRow ? 'row' : (size >= ET_ROWS * ET_COLS * 0.8 ? 'sheet' : 'range');
+      var anchorA1 = etAddr(rg.r1, rg.c1);
+      var rangeA1 = etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2);
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
-        a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
+        a1: rangeA1, a1Start: anchorA1, anchorA1: anchorA1, rangeA1: rangeA1,
         text: vals.join('\n'), samples: vals.slice(), emptyRatio: emptyRatio, headerLike: headerLike,
+        headerCells: headerCells, hasHeader: !!hasHeader, hasStructure: !!hasStructure,
+        hasPlottableData: !!hasPlottableData,
         shape: shape, rows: rows, cols: cols, selectionType: selectionType, sizeBucket: sizeBucket,
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
         canExtract: !!canExtract, canSplit: !!canSplit, dupLikely: !!dupLikely,
@@ -1853,6 +1879,25 @@
       },
     },
     et: {
+      /* { type:'et.placeChart', name, dataRange, series:[{label,value}] } — 建表机制图表占位 */
+      placeChart: function (tab, a) {
+        var m = tab.doc;
+        m.chart = {
+          id: 'chart-build-' + Date.now(),
+          name: (a && a.name) || '选区图表',
+          kind: 'bar',
+          dataRange: (a && a.dataRange) || '',
+          series: (a && a.series && a.series.length) ? a.series : [
+            { label: '系列A', value: 40 },
+            { label: '系列B', value: 28 },
+            { label: '系列C', value: 33 }
+          ]
+        };
+        m.chartSelected = true;
+        var root = liveRoot(tab);
+        if (root && window.Editors && Editors.render) Editors.render(root, tab);
+        return Promise.resolve(true);
+      },
       /* { type:'et.fillRange', anchor:'A1', rows:[[...]], onlyIfEmpty? } */
       fillRange: function (tab, a) {
         var m = tab.doc;

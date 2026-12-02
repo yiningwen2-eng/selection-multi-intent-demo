@@ -213,6 +213,20 @@
   transition: border-color var(--kd-time-fast) var(--kd-easing-ease);
 }
 .ag-input-card:focus-within { border-color: var(--kd-color-line-public); }
+.ag-ctx-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 0 0 6px;
+}
+.ag-ctx-chips[hidden] { display: none !important; }
+.ag-ctx-chip {
+  display: inline-flex; align-items: center; max-width: 100%;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--kd-color-fill-light, #f5f6f7);
+  border: 1px solid var(--kd-color-line-light, #e5e7eb);
+  color: var(--kd-color-text-secondary, #5f6368);
+  font-size: 12px; line-height: 18px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .ag-input {
   width: 100%; border: none; outline: none; resize: none;
   background: transparent; font-family: inherit;
