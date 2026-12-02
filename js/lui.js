@@ -226,7 +226,7 @@
     translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本译成英文；若已是英文则译成中文，专有名词保持原样。' },
     batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
     merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角的文字。' },
-    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '从选中单元格提取姓名、部门、电话、金额等字段，按原行写到旁列。' },
+    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '从选中单元格里提取其中的姓名、电话、金额等文字内容。' },
     classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列分类，并在旁列写入类别标签。' },
     pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门汇总选中数据，给出合计与占比。' },
     sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序。' }
@@ -256,7 +256,7 @@
     sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中列排序，让数据按从高到低或字母顺序排列。' },
     batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
     to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格里的文本数字转成可计算的数字，显示样式尽量保持不变。' },
-    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中单元格提取姓名、部门、电话、金额等字段，按原行写到旁列。' },
+    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中单元格里提取其中的姓名、电话、金额等文字内容。' },
     split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按逗号、竖线等分隔符拆成多列，原列内容保持不动。' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列中的重复值，用底色标出重复行。' },
     fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
@@ -316,7 +316,8 @@
       return '把' + scope + '的文本译成英文；若已是英文则译成中文，专有名词保持原样。';
     }
     if (id === 'extract') {
-      return '从' + scope + '提取姓名、部门、电话、金额等字段，按原行写到旁列。';
+      /* 写入旁列是结果面板的下一步操作，不写进完整指令 */
+      return '从' + scope + '里提取其中的姓名、电话、金额等文字内容。';
     }
     if (id === 'split') {
       return '把' + scope + '按逗号、竖线等分隔符拆成多列，原列内容保持不动。';
@@ -1360,37 +1361,53 @@
       value: value
     }, ctx);
   }
-  /* 字段值必须是源文本子串，禁止编造 */
+  /* 字段值必须是源文本子串，禁止编造；优先返回原文片段（含「元」等） */
   function onlyIfInSource(src, val) {
     if (!val) return '';
     return String(src).indexOf(String(val)) >= 0 ? String(val) : '';
   }
-  /* 从单格混排文本抽字段；返回 {name,dept,phone,money}，抽不到则 null */
-  function extractFieldsFromText(chunk) {
+  /* 提取 = 从单元格抠出已有片段；不是分列，也不在预览里加「姓名：」等原格没有的字 */
+  function extractPiecesFromText(chunk) {
     chunk = String(chunk || '').trim();
     if (!chunk) return null;
     if (/^(日期|单据号|科目|金额|部门|经办人|城市|客户名称|联系信息|业务标签|英文摘要|跟进备注|发票号|状态)$/.test(chunk)) return null;
+    var pieces = [];
     var phoneM = chunk.match(/1[3-9]\d{9}/);
-    /* 金额：只认「数字+元」或「金额/预算/差旅」紧贴数字，避免乱抓工号片段 */
-    var moneyM = chunk.match(/(\d+(?:\.\d+)?)\s*元/);
-    if (!moneyM) moneyM = chunk.match(/(?:金额|预算|预计签约|差旅|采购金额)\s*(\d+(?:\.\d+)?)/);
-    if (!moneyM) moneyM = chunk.match(/(?:差旅|预算|签约)(\d+(?:\.\d+)?)/);
-    /* 部门/地区：只用明确组织词，不用职位头衔冒充 */
-    var deptM = chunk.match(/销售部|市场部|综合部|人资部|财务部|华东|华南|西南/);
-    var nameM = chunk.match(/^([\u4e00-\u9fa5]{2,4})(?=\s|｜|\||,|，|\/|$)/);
-    if (!nameM) {
-      var contact = chunk.match(/联系人\s*([\u4e00-\u9fa5]{2,4})/);
-      if (contact) nameM = contact;
+    if (phoneM) pieces.push(phoneM[0]);
+    var moneyFull = chunk.match(/\d+(?:\.\d+)?\s*元/);
+    if (moneyFull) pieces.push(moneyFull[0].replace(/\s+/g, ''));
+    else {
+      var moneyM = chunk.match(/(?:金额|预算|预计签约|差旅|采购金额)\s*(\d+(?:\.\d+)?)/);
+      if (!moneyM) moneyM = chunk.match(/(?:差旅|预算|签约)(\d+(?:\.\d+)?)/);
+      if (moneyM && moneyM[0] && chunk.indexOf(moneyM[0]) >= 0) pieces.push(moneyM[0].replace(/\s+/g, ''));
     }
-    var phone = onlyIfInSource(chunk, phoneM && phoneM[0]);
-    var moneyRaw = moneyM ? String(moneyM[1] || '').replace(/[^\d.]/g, '') : '';
-    var money = '';
-    if (moneyRaw && (chunk.indexOf(moneyRaw + '元') >= 0 || chunk.indexOf(moneyRaw) >= 0)) money = moneyRaw;
-    var dept = onlyIfInSource(chunk, deptM && deptM[0]);
-    var name = onlyIfInSource(chunk, nameM && nameM[1]);
-    /* 至少要有电话，或 姓名+金额，才算有效提取；禁止空壳编造 */
-    if (!(phone || (name && money) || (name && dept && phone))) return null;
-    return { name: name, dept: dept, phone: phone, money: money };
+    var deptM = chunk.match(/销售部|市场部|综合部|人资部|财务部|华东|华南|西南|人资(?=\s|$)/);
+    if (deptM) pieces.push(deptM[0]);
+    var name = '';
+    var nameM = chunk.match(/^([\u4e00-\u9fa5]{2,4})(?=\s|｜|\||,|，|\/|$)/);
+    if (nameM) name = nameM[1];
+    else {
+      var contact = chunk.match(/联系人\s*([\u4e00-\u9fa5]{2,4})/);
+      if (contact) name = contact[1];
+    }
+    name = onlyIfInSource(chunk, name);
+    if (name) pieces.unshift(name);
+    /* 去重且仍全是原文子串 */
+    var seen = {};
+    pieces = pieces.filter(function (p) {
+      if (!p || seen[p] || chunk.indexOf(p) < 0) return false;
+      seen[p] = true;
+      return true;
+    });
+    if (!pieces.length) return null;
+    /* 写入旁列时才分列：预览用原文片段；写表用 name/phone/money/dept 列 */
+    return {
+      pieces: pieces,
+      name: name,
+      dept: onlyIfInSource(chunk, deptM && deptM[0]),
+      phone: onlyIfInSource(chunk, phoneM && phoneM[0]),
+      money: moneyFull ? moneyFull[0].replace(/\s+/g, '').replace(/元$/, '') : (pieces.filter(function (p) { return /\d/.test(p) && p !== (phoneM && phoneM[0]); })[0] || '').replace(/元$/, '')
+    };
   }
   /* 只读选区真实单元格；不读缓存 samples，避免串行/编造 */
   function liveCellEntries(ctx) {
@@ -1414,34 +1431,28 @@
     if (ctx && ctx.cellEntries && ctx.cellEntries.length) return ctx.cellEntries;
     return [];
   }
-  /* 按源行对齐的提取结果：[{r,c, text, fields, line}] */
+  /* 按源行对齐：预览只显示原文片段；cols 供「写到旁列」时再加表头 */
   function demoExtractRows(ctx) {
     var entries = liveCellEntries(ctx);
     var out = [];
     entries.forEach(function (en) {
       var src = String(en.text || '');
-      var fields = extractFieldsFromText(src);
-      if (!fields) return;
-      var parts = [];
-      if (fields.name) parts.push('姓名：' + fields.name);
-      if (fields.dept) parts.push('地区/部门：' + fields.dept);
-      if (fields.phone) parts.push('电话：' + fields.phone);
-      if (fields.money) parts.push('金额：' + fields.money);
-      if (!parts.length) return;
+      var got = extractPiecesFromText(src);
+      if (!got || !got.pieces || !got.pieces.length) return;
       out.push({
         r: en.r,
         c: en.c,
         text: src,
-        fields: fields,
-        line: parts.join('；'),
-        cols: [fields.name || '', fields.dept || '', fields.phone || '', fields.money || '']
+        fields: got,
+        line: got.pieces.join('、'),
+        cols: [got.name || '', got.dept || '', got.phone || '', got.money || '']
       });
     });
     return out;
   }
   function demoExtractLines(ctx) {
     var rows = demoExtractRows(ctx);
-    if (!rows.length) return ['选区内未识别到可提取字段（需含手机号或姓名+金额等）'];
+    if (!rows.length) return ['选区内未识别到可提取的文字（如手机号、金额）'];
     return rows.map(function (x) { return x.line; });
   }
   function demoSplitRows(ctx) {
@@ -1666,7 +1677,7 @@
       }
       if (kind === 'extract') {
         if (!extractRows.length) {
-          return '<div class="lui-task-line">未识别到可提取字段，请框选联系信息等混排单元格</div>';
+          return '<div class="lui-task-line">选区内未识别到可提取的文字（如手机号、金额）</div>';
         }
         return extractRows.map(function (row) {
           return '<div class="lui-task-line" title="源行 ' + row.r + '">' + esc(row.line) + '</div>';
@@ -1786,7 +1797,7 @@
           ? '写到旁列失败'
           : (kind === 'split'
             ? '已按源行对齐写入右侧旁列（未改原选区）'
-            : '已按源行对齐写入右侧旁列（姓名/部门/电话/金额）'));
+            : '已写入旁列，并自动加上列名'));
         closeTaskLayer();
       });
     });
