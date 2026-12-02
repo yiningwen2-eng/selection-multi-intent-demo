@@ -346,45 +346,45 @@
     /* 空白/仅表头机制优先：不被 canExtract/canSplit 抢走 */
     if (shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse') {
       if (shape === 'empty_block') {
+        /* 纯空白：无内容可美化/整理，只推建表；有结构才加做同款。不强凑四条 */
         ids = ['create'];
         if (ctx.hasStructure) ids.push('clone');
-        else ids.push('beautify');
-        ids.push('beautify', 'tidy');
       } else if (shape === 'header_only') {
         ids = [];
         if (headers.length >= 1) ids.push('fill_form');
         if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
-        ids.push('create', 'beautify');
+        ids.push('create');
+        if (headers.length >= 1) ids.push('beautify'); /* 有表头才谈得上强调样式 */
       } else {
-        /* header_sparse */
+        /* header_sparse：有表头+部分空，美化/图表才有操作对象 */
         ids = [];
         if (headers.length >= 1) ids.push('fill_form');
         if (ctx.hasStructure || headers.length >= 1) ids.push('clone');
         if (ctx.hasPlottableData) ids.push('chart');
-        else ids.push('beautify');
+        else if (headers.length >= 1) ids.push('beautify');
         ids.push('create');
       }
-      /* 去重并凑满四条（只用 beautify/tidy 编辑兜底，不塞建表空话） */
       var seen = {};
       var uniq = [];
       ids.forEach(function (id) {
         if (!id || seen[id]) return;
-        /* 展示前提：缺材料不出 */
-        if (id === 'template' || id === 'fill') return; /* fill 统一走 fill_form；禁止套模板 */
+        if (id === 'template' || id === 'fill') return;
         if (id === 'fill_form' && headers.length < 1) return;
         if (id === 'clone' && !(ctx.hasStructure || headers.length >= 1)) return;
         if (id === 'chart' && !ctx.hasPlottableData) return;
+        /* 纯空白禁止美化/整理/填表明细 */
+        if (shape === 'empty_block' && (id === 'beautify' || id === 'tidy' || id === 'fill_form')) return;
         seen[id] = true;
         uniq.push(id);
       });
-      /* 纯空白：禁止填表明细（没有表头材料） */
-      if (shape === 'empty_block') {
-        uniq = uniq.filter(function (id) { return id !== 'fill_form' && id !== 'fill'; });
+      /* 仅 header_only / header_sparse 可用美化凑满；empty 不凑 */
+      if (shape !== 'empty_block') {
+        ['beautify', 'tidy'].forEach(function (pad) {
+          if (uniq.length >= 4) return;
+          if (pad === 'tidy' && headers.length < 1) return;
+          if (!seen[pad]) { seen[pad] = true; uniq.push(pad); }
+        });
       }
-      ['beautify', 'tidy'].forEach(function (pad) {
-        if (uniq.length >= 4) return;
-        if (!seen[pad]) { seen[pad] = true; uniq.push(pad); }
-      });
       return uniq.slice(0, 4);
     }
     /* 内容信号：可提取/可分列才推；纯短文本不推提取/分列 */
@@ -554,9 +554,10 @@
       seenIntent[id] = true;
       selected.push(id);
     });
-    var fallback = buildShape
-      ? ['beautify', 'tidy']
-      : ['sum', 'tidy', 'beautify', 'batch'];
+    /* 纯空白不强行用美化/整理凑四条；其它建表场景才允许编辑兜底 */
+    var fallback = shape === 'empty_block'
+      ? []
+      : (buildShape ? ['beautify', 'tidy'] : ['sum', 'tidy', 'beautify', 'batch']);
     fallback.forEach(function (id) {
       if (selected.length >= 4) return;
       var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
@@ -566,11 +567,13 @@
       }
     });
     var lite = shortCmds(selected, ctx).slice(0, 4);
-    while (lite.length < 4) {
-      var padId = buildShape ? (lite.some(function (x) { return x.id === 'tidy'; }) ? 'beautify' : 'tidy') : 'sum_view';
-      var extra = shortCmd(padId, ctx);
-      if (!extra || lite.some(function (x) { return x.id === extra.id; })) break;
-      lite.push(extra);
+    if (shape !== 'empty_block') {
+      while (lite.length < 4) {
+        var padId = buildShape ? (lite.some(function (x) { return x.id === 'tidy'; }) ? 'beautify' : 'tidy') : 'sum_view';
+        var extra = shortCmd(padId, ctx);
+        if (!extra || lite.some(function (x) { return x.id === extra.id; })) break;
+        lite.push(extra);
+      }
     }
     /* S1/hover/S2 同一套短标题；推荐替掉现网固定二级，不再挂 subs */
     var full = lite.map(function (c) {
@@ -601,9 +604,14 @@
       var prompt = (x && x.prompt) || '';
       /* 硬拦截：套模板已废弃，任何残留池都不展示 */
       if (id === 'template' || title === '套模板' || /套模板|套成可用表|可编辑表/.test(title + prompt)) return false;
-      /* 填表明细 = 按表头整体向下生成明细；无表头 / 纯空白不出 */
+      /* 纯空白：无内容可操作，禁美化/整理/填表明细 */
+      if (shape === 'empty_block') {
+        if (id === 'beautify' || id === 'tidy' || title === '美化表格' || title === '整理数据') return false;
+        if (id === 'fill_form' || id === 'fill' || title === '填表明细') return false;
+      }
+      /* 填表明细 = 按表头整体向下生成明细；无表头不出 */
       if (id === 'fill_form' || id === 'fill' || title === '填表明细') {
-        if (shape === 'empty_block' || headers.length < 1) return false;
+        if (headers.length < 1) return false;
       }
       if (allowStructure) return true;
       return id !== 'merge' && id !== 'merge_cells' && id !== 'center_span' &&
