@@ -350,7 +350,7 @@
       contentType: s.contentType,
       intent: s.intent || id,
       layer: s.layer || 'L3',
-      action: BUILD_CMD_IDS[id] ? 'open_build_sidebar' : 'fill_prompt'
+      action: 'fill_prompt'
     };
   }
   function shortCmds(ids, ctx) {
@@ -711,7 +711,7 @@
           layer: c.layer || 'L3',
           id: c.id,
           intent: c.intent,
-          action: c.action || (BUILD_CMD_IDS[c.id] ? 'open_build_sidebar' : 'fill_prompt'),
+          action: c.action || 'fill_prompt',
           desc: c.prompt || '',
           subs: null
         };
@@ -1619,38 +1619,18 @@
       contentType: item.contentType || rule.contentType,
       intent: rule.intent || item.intent || id,
       layer: rule.layer || item.layer || 'L3',
-      action: item.action || (BUILD_CMD_IDS[id] ? 'open_build_sidebar' : 'fill_prompt')
+      action: 'fill_prompt'
     };
   }
 
-  /* 建表类：开侧栏 + 挂选区引用 + 置入任务文案，不自动发送、不打开建表面板 */
-  function openBuildSidebar(ctx, item) {
-    if (!cur || !cur.tab || !window.Agent) return;
+  /* 推荐点击统一：只置入画布圈选输入框，不跳侧栏、不把选区写进侧栏输入框 */
+  function placeRecIntoCanvasBar(ctx, item) {
     item = resolveRecItem(item, ctx) || item;
-    closeLiteRec(false, true);
-    closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip(); closeTaskLayer();
-    if (barEl) closeBar('replace');
-    var intentId = item.id || '';
-    if (intentId === 'fill') intentId = 'fill_form';
-    var prompt = item.prompt || buildCmdPrompt(intentId, ctx);
-    var selHeaders = (ctx && ctx.headerCells) || [];
-    var sheetHeaders = (ctx && ctx.sheetHeaderCells) || [];
-    var meta = {
-      entry_source: 'ai_canvas_selection_build',
-      intent: intentId,
-      anchor_cell: (ctx && (ctx.anchorA1 || ctx.a1Start)) || '',
-      anchor_range: (ctx && (ctx.rangeA1 || ctx.a1)) || '',
-      header_row: selHeaders.length ? selHeaders : sheetHeaders,
-      sheet_data_range: (ctx && ctx.sheetDataRange) || '',
-      from_sheet: !!(ctx && ctx.shape === 'empty_block'),
-      prefill_prompt: prompt,
-      range: ctx && ctx.range,
-      a1Start: ctx && (ctx.anchorA1 || ctx.a1Start),
-      a1: ctx && (ctx.rangeA1 || ctx.a1),
-      type: 'cells'
-    };
-    if (!Agent.isOpen()) Agent.toggle();
-    Agent.prepareCompose(cur.tab.id, prompt, meta);
+    var id = item.id || '';
+    if (id === 'fill') id = 'fill_form';
+    var text = item.prompt || (BUILD_CMD_IDS[id] ? buildCmdPrompt(id, ctx) : '') ||
+      item.label || item.title || '';
+    openBar(ctx, text);
   }
   function taskKindOf(item) {
     item = resolveRecItem(item) || item;
@@ -1871,34 +1851,22 @@
       toastLite(ok === false ? '分列失败' : '已分列写入旁列（原选区未改）');
     });
   }
+  /*
+   * 推荐指令点击统一规范（画布内闭环，不跳侧栏）：
+   * 1) L1 计算 / L2 翻译·提取 → 任务结果面板
+   * 2) 分列 → 直接写旁列
+   * 3) 其余（含新建表格/做同款/填表明细/图表/美化/整理…）→ 置入圈选输入框，不直发
+   * 禁止：打开侧栏、把选区/表头塞进侧栏输入框
+   */
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     item = resolveRecItem(item, ctx);
-    var action = item.action || '';
-    var text = item.prompt || item.label || item.title || '';
-    var id = item.id || '';
-    if (BUILD_CMD_IDS[id] || action === 'open_build_sidebar') {
-      openBuildSidebar(ctx, item);
-      return;
-    }
-    /* 分列：直接写旁列，不打开结果预览面板 */
     if (isSplitItem(item)) {
       runSplitDirect(ctx);
       return;
     }
     if (showLayerTask(ctx, item)) return;
-    /* beautify/tidy 等：只写入圈选输入框，不强制开建表侧栏 */
-    if (action === 'fill_prompt' || fromLite) {
-      openBar(ctx, text);
-      if (previewVariant()) showPreviewForItem(ctx, item);
-      return;
-    }
-    if (action === 'focus_input' || item.contentType === 'instruction') {
-      openBar(ctx, item.prompt || '');
-      if (previewVariant()) showPreviewForItem(ctx, item);
-      return;
-    }
-    openBar(ctx, text);
+    placeRecIntoCanvasBar(ctx, item);
     if (previewVariant()) showPreviewForItem(ctx, item);
   }
 
@@ -3101,18 +3069,19 @@
       chipEl.addEventListener('click', function () {
         var chip = resolveRecItem(chips[+chipEl.getAttribute('data-i')], ctx);
         endPreviewMode();
-        if (BUILD_CMD_IDS[chip.id] || chip.action === 'open_build_sidebar') {
-          suppressHoverPreview = true;
-          openBuildSidebar(ctx, chip);
+        suppressHoverPreview = true;
+        if (isSplitItem(chip)) {
+          runSplitDirect(ctx);
           return;
         }
-        if (showLayerTask(ctx, chip)) {
-          suppressHoverPreview = true;
-          return;
-        }
+        if (showLayerTask(ctx, chip)) return;
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
-        commitChipText(chip.prompt || chip.label || '');
+        var id = chip.id || '';
+        if (id === 'fill') id = 'fill_form';
+        var text = chip.prompt || (BUILD_CMD_IDS[id] ? buildCmdPrompt(id, ctx) : '') ||
+          chip.label || chip.title || '';
+        commitChipText(text);
         if (previewVariant()) showPreviewForItem(ctx, chip);
       });
     });
@@ -3176,14 +3145,10 @@
     playInline(ctx, text, script);
   }
 
-  /* 转侧边栏：展开（若折叠）+ sendText 播放（带 ctx 供 action 坐标注入） */
+  /* 转侧边栏：展开（若折叠）+ sendText 播放。不再把选区/表头拼进输入文案 */
   function goSidebar(ctx, text) {
     if (!Agent.isOpen()) Agent.toggle();
-    var contextText = '';
-    if (cur.tab.type === 'et' && ctx.type === 'cells') contextText = '\n选区：Sheet1!' + ctx.a1;
-    if (cur.tab.type === 'et' && ctx.type === 'chart') contextText = '\n图表：' + ctx.chartName + ' · 数据源：Sheet1!' + ctx.dataRange;
-    if (cur.tab.type === 'et' && ctx.type === 'cursor') contextText = '\n位置：Sheet1!' + ctx.a1Start;
-    Agent.sendText(cur.tab.id, text + contextText, ctx);
+    Agent.sendText(cur.tab.id, text, ctx);
     if (cur.tab.type === 'et' && ctx.type === 'chart' && storedOn(ET_ENTRY_SETTING)) {
       setTimeout(function () { if (cur && cur.tab.type === 'et' && cur.tab.doc.chartSelected) LUI.onEtChartSel(cur.tab); }, 300);
     }
