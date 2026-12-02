@@ -402,22 +402,23 @@ button.lui-lite-expand:hover,
 }
 .lui-bar-frequent:hover,
 .lui-bar-frequent-wrap.is-open .lui-bar-frequent { background: #e5e7eb; color: #111827; }
-/* 置顶指令 / 更多指令共用同一容器：right+bottom 锚点不变，仅内容切换 */
+/* 置顶 / 更多：固定宽高外框 + 右下锚点；切视图只显隐内部 pane，外框不位移 */
 .lui-frequent-menu {
   position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20;
   box-sizing: border-box;
-  width: 240px; min-width: 240px; max-width: 240px;
-  padding: 6px; border-radius: 10px;
+  width: 240px; height: 300px;
+  padding: 0; border-radius: 10px;
   background: #fff; border: 1px solid #e5e7eb;
   box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
+  overflow: hidden;
+}
+.lui-freq-pane {
+  box-sizing: border-box; width: 100%; height: 100%;
+  padding: 6px; overflow: auto;
   display: flex; flex-direction: column;
-  max-height: min(420px, 62vh); overflow: hidden;
 }
-.lui-frequent-menu.is-manage {
-  /* 与置顶面板同宽同锚点，只换内容，避免字号/宽度一起跳 */
-  width: 240px; min-width: 240px; max-width: 240px;
-  padding: 0;
-}
+.lui-freq-pane[data-pane="manage"] { padding: 0; }
+.lui-freq-pane[hidden] { display: none !important; }
 .lui-frequent-sec {
   padding: 6px 8px 2px; font-size: 11px; color: #9ca3af;
 }
@@ -472,7 +473,6 @@ button.lui-lite-expand:hover,
 }
 .lui-cmd-manage-body {
   flex: 1 1 auto; overflow: auto; padding: 0 4px 6px; min-height: 0;
-  max-height: 260px;
 }
 .lui-cmd-empty { padding: 6px 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
 .lui-cmd-row {

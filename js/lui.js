@@ -2735,13 +2735,23 @@
       input.setSelectionRange(input.value.length, input.value.length);
       closeMenu();
     }
+    function ensurePanes() {
+      if (menu.getAttribute('data-panes') === '1') return;
+      menu.innerHTML =
+        '<div class="lui-freq-pane" data-pane="lite"></div>' +
+        '<div class="lui-freq-pane" data-pane="manage" hidden></div>';
+      menu.setAttribute('data-panes', '1');
+    }
+    function pane(name) {
+      ensurePanes();
+      return menu.querySelector('[data-pane="' + name + '"]');
+    }
     function closeMenu() {
       clearFreqPreview();
       mode = 'lite';
       manageQ = '';
       menu.classList.remove('is-manage');
       menu.hidden = true;
-      menu.innerHTML = '';
       btn.setAttribute('aria-expanded', 'false');
       wrap.classList.remove('is-open');
     }
@@ -2753,21 +2763,35 @@
     function showLiteView() {
       mode = 'lite';
       manageQ = '';
+      var lite = pane('lite');
+      var manage = pane('manage');
       menu.classList.remove('is-manage');
-      menu.innerHTML = renderLiteCmdMenuHtml();
+      lite.innerHTML = renderLiteCmdMenuHtml();
+      lite.hidden = false;
+      manage.hidden = true;
       ensureOpen();
-      bindLiteItems();
+      bindLiteItems(lite);
     }
     function showManageView() {
       mode = 'manage';
+      var lite = pane('lite');
+      var manage = pane('manage');
       menu.classList.add('is-manage');
-      menu.innerHTML = renderManageShellHtml();
+      if (!manage.getAttribute('data-bound')) {
+        manage.innerHTML = renderManageShellHtml();
+        manage.setAttribute('data-bound', '1');
+        bindManageView(manage);
+      }
+      lite.hidden = true;
+      manage.hidden = false;
       ensureOpen();
-      bindManageView();
       paintManageBody();
+      var comboFocus = manage.querySelector('.lui-cmd-combo');
+      if (comboFocus) setTimeout(function () { comboFocus.focus(); }, 0);
     }
-    function bindLiteItems() {
-      Array.prototype.forEach.call(menu.querySelectorAll('[data-cmd-id]'), function (item) {
+    function bindLiteItems(rootEl) {
+      var root = rootEl || pane('lite');
+      Array.prototype.forEach.call(root.querySelectorAll('[data-cmd-id]'), function (item) {
         item.addEventListener('mouseenter', function () {
           var id = item.getAttribute('data-cmd-id');
           var pinned = listPinnedCmds();
@@ -2779,7 +2803,7 @@
           }
         });
         item.addEventListener('mouseleave', function (e) {
-          if (e.relatedTarget && menu.contains(e.relatedTarget)) return;
+          if (e.relatedTarget && root.contains(e.relatedTarget)) return;
           clearFreqPreview();
         });
         item.addEventListener('click', function () {
@@ -2796,7 +2820,7 @@
           }
         });
       });
-      var more = menu.querySelector('[data-open-manage]');
+      var more = root.querySelector('[data-open-manage]');
       if (more) {
         more.addEventListener('click', function (e) {
           e.preventDefault();
@@ -2806,8 +2830,9 @@
       }
     }
     function paintManageBody() {
-      var body = menu.querySelector('.lui-cmd-manage-body');
-      var countEl = menu.querySelector('.lui-cmd-manage-count');
+      var manage = pane('manage');
+      var body = manage.querySelector('.lui-cmd-manage-body');
+      var countEl = manage.querySelector('.lui-cmd-manage-count');
       if (!body || !countEl) return;
       var all = listAllCmds(manageQ);
       countEl.textContent = '共' + loadCmdStore().items.length + '条';
@@ -2875,11 +2900,12 @@
         });
       });
     }
-    function bindManageView() {
-      var backBtn = menu.querySelector('[data-back]');
-      var closeBtn = menu.querySelector('[data-close]');
-      var combo = menu.querySelector('.lui-cmd-combo');
-      var addOk = menu.querySelector('[data-add-ok]');
+    function bindManageView(rootEl) {
+      var root = rootEl || pane('manage');
+      var backBtn = root.querySelector('[data-back]');
+      var closeBtn = root.querySelector('[data-close]');
+      var combo = root.querySelector('.lui-cmd-combo');
+      var addOk = root.querySelector('[data-add-ok]');
       if (backBtn) {
         backBtn.addEventListener('click', function (e) {
           e.preventDefault();
@@ -2919,7 +2945,6 @@
             tryAddFromCombo();
           }
         });
-        setTimeout(function () { combo.focus(); }, 0);
       }
     }
 
