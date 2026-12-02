@@ -196,80 +196,80 @@
     return 'cursor:' + (ctx.a1Start || '');
   }
 
-  /* 短指令库：条上只显示短标题；点后把针对性 prompt 填进输入框。按选区 shape 取子集，禁止一刀切建表/填表/样式 */
-  /* 短指令池：对齐 PC 解密 language 聚类 + funcclick.tab（2026-10-30~11-28） */
+  /* 短指令库：短标题 + 完整任务句。只写「做什么/落到哪」，
+     禁止「询问是否…」「先列出再执行」「可撤销」等实现口吻。 */
   var SHORT_CMDS = {
-    tidy: { title: '整理数据', contentType: 'instruction', prompt: '整理选中区域，清理空白与明显异常，不改业务含义。' },
-    calc: { title: '计算分析', contentType: 'instruction', prompt: '对选中区域做计算分析：给出合计、均值，并指出明显异常' },
-    beautify: { title: '美化表格', contentType: 'style', prompt: '美化选中区域，统一字体、边框与对齐，不改数据。' },
-    create: { title: '新建表格', contentType: 'create_table', prompt: '在选区锚点起新建一张表' },
-    clone: { title: '做同款', contentType: 'create_table', prompt: '按选区结构生成同款表' },
-    chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选区生成图表。' },
-    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下生成明细行，写在表头下方，表头保持不变。' },
-    fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
-    rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '优化选中表头命名：更短、可排序、便于筛选；保持原列含义不变' },
-    freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，滚动时表头始终可见' },
-    header_style: { title: '强调表头', contentType: 'style', prompt: '给选中表头加粗、底色区分，并统一对齐，不改下方数据' },
-    split_col: { title: '拆分列', contentType: 'instruction', prompt: '把选中列按常见分隔符拆成多列，并自动生成新表头' },
-    dedupe: { title: '去重', contentType: 'instruction', prompt: '找出选中列中的重复值并高亮；询问是否删除重复行' },
-    fill_blank: { title: '填空值', contentType: 'fill', prompt: '为选中列的空白单元格给出合理填充建议（同上/均值/类别众数）' },
-    highlight: { title: '条件高亮', contentType: 'format', prompt: '为选中列设置条件格式：突出异常值与前 10%' },
-    col_sum: { title: '本列汇总', contentType: 'instruction', prompt: '在选中列下方补合计/均值/计数，并写清口径' },
-    insert_row: { title: '插同类行', contentType: 'instruction', prompt: '在选中行下方插入一行，结构与本行一致，关键字段留空待填' },
-    del_empty: { title: '删空行', contentType: 'instruction', prompt: '删除选中范围内的空白行，保留有数据的行' },
-    row_to_col: { title: '行转列', contentType: 'instruction', prompt: '把选中行转成一列字段列表，便于做表头或校验清单' },
-    explain_fx: { title: '解释公式', contentType: 'instruction', prompt: '用白话解释选中单元格里的公式在算什么，并指出依赖的单元格' },
-    check_fx: { title: '查公式错', contentType: 'instruction', prompt: '检查选中区域内的公式错误、循环引用与不一致引用，列出问题清单' },
-    fix_fx: { title: '统一公式', contentType: 'instruction', prompt: '把选中区域内同类公式对齐到同一口径，并向下填充到数据末行' },
-    fx_to_val: { title: '转成数值', contentType: 'instruction', prompt: '把选中公式的计算结果转为纯数值（可撤销），保留原显示' },
-    to_num: { title: '转成数字', contentType: 'instruction', prompt: '把选中单元格里的文本/货币/百分号统一转成可计算数字，保留原显示口径' },
-    translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本翻译成中文；若已是中文则译成英文，专有名词保持原样' },
-    batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量改选中内容（替换/删前缀/改年份等），先列出将改动的示例再执行' },
-    merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角文本；冲突内容先提示' },
-    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '从选中内容提取文字或关键字段' },
-    classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列做分类标注，并新增一列类别标签' },
-    pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门对选中数据做汇总表，给出合计与占比' },
-    sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序' }
+    tidy: { title: '整理数据', contentType: 'instruction', prompt: '整理选中区域：去掉多余空行空格，修正明显错位，保持原有业务含义不变。' },
+    calc: { title: '计算分析', contentType: 'instruction', prompt: '对选中区域计算合计与平均值，并标出明显偏高或偏低的数值。' },
+    beautify: { title: '美化表格', contentType: 'style', prompt: '美化选中区域：统一字体、边框与对齐，不改动单元格里的数据。' },
+    create: { title: '新建表格', contentType: 'create_table', prompt: '在选区起点新建一张表，按需求生成列和示例内容。' },
+    clone: { title: '做同款', contentType: 'create_table', prompt: '按已有表格结构，在选区起点生成一张同款表。' },
+    chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成一张图表，放在选区附近。' },
+    fill: { title: '填表明细', contentType: 'fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
+    fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有内容的规律，向下填满选中区域内的空白单元格。' },
+    rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '把选中表头改成更短、更好懂的名称，不改变各列原有含义。' },
+    freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，向下滚动时表头始终可见。' },
+    header_style: { title: '强调表头', contentType: 'style', prompt: '把选中表头加粗并加上底色，下方数据样式保持不变。' },
+    split_col: { title: '拆分列', contentType: 'instruction', prompt: '把选中列按逗号、竖线等分隔符拆成多列，并为新列写上表头。' },
+    dedupe: { title: '去重', contentType: 'instruction', prompt: '找出选中列中的重复值，用底色标出重复行。' },
+    fill_blank: { title: '填空值', contentType: 'fill', prompt: '为选中列的空白单元格补上合理内容，优先沿用上方同类值。' },
+    highlight: { title: '条件高亮', contentType: 'format', prompt: '在选中列里高亮异常值和较大的数值，方便一眼看出重点。' },
+    col_sum: { title: '本列汇总', contentType: 'instruction', prompt: '在选中列下方写出合计、平均值和计数。' },
+    insert_row: { title: '插同类行', contentType: 'instruction', prompt: '在选中行下方插入一行，列结构与本行相同，内容先留空。' },
+    del_empty: { title: '删空行', contentType: 'instruction', prompt: '删除选中范围内的空白行，只保留有内容的行。' },
+    row_to_col: { title: '行转列', contentType: 'instruction', prompt: '把选中行的内容转成一列字段列表。' },
+    explain_fx: { title: '解释公式', contentType: 'instruction', prompt: '用白话说明选中单元格公式在算什么，以及用到了哪些单元格。' },
+    check_fx: { title: '查公式错', contentType: 'instruction', prompt: '检查选中区域里的公式，找出算错、引用不一致的地方并列出问题。' },
+    fix_fx: { title: '统一公式', contentType: 'instruction', prompt: '把选中区域里同类公式改成同一套写法，并填充到数据末行。' },
+    fx_to_val: { title: '转成数值', contentType: 'instruction', prompt: '把选中公式变成纯数值结果，显示内容保持不变。' },
+    to_num: { title: '转成数字', contentType: 'instruction', prompt: '把选中单元格里的文本数字、货币、百分号转成可计算的数字。' },
+    translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本译成英文；若已是英文则译成中文，专有名词保持原样。' },
+    batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
+    merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角的文字。' },
+    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '从选中单元格提取姓名、部门、电话、金额等字段，按原行写到旁列。' },
+    classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列分类，并在旁列写入类别标签。' },
+    pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门汇总选中数据，给出合计与占比。' },
+    sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序。' }
   };
 
-  /* 规则层标准意图库：id 不随展示文案变化；intent 用于 4 条推荐去重。 */
+  /* 规则层标准意图库：id 稳定；prompt 与 SHORT 同为可执行任务句。 */
   var RULE_CMDS = {
-    sum: { title: '求和', layer: 'L1', intent: 'ask_calc', prompt: '对选中区域求和' },
-    avg: { title: '平均值', layer: 'L1', intent: 'ask_calc_avg', prompt: '对选中区域求平均值' },
-    total: { title: '合计', layer: 'L1', intent: 'ask_view', prompt: '对选中区域求合计' },
-    sum_view: { title: '仅告知合计', layer: 'L1', intent: 'ask_view', prompt: '求和，仅告知结果，不要改表' },
-    analyze: { title: '汇总分析', layer: 'L3', intent: 'ask_analyze', prompt: '分析这部分数据，按分类汇总并计算合计和占比' },
-    fill_down: { title: '向下填充', layer: 'L3', intent: 'fill_cells', prompt: '按上方规律向下填充选中空白单元格' },
-    fill_seq: { title: '填充序号', layer: 'L3', intent: 'fill_cells_seq', prompt: '在选中区域填充序号' },
-    fill_blank: { title: '填充空白', layer: 'L3', intent: 'fill_cells_blank', prompt: '为选中区域空白处填入合理值，先列出将填充的示例' },
-    translate: { title: '翻译', layer: 'L2', intent: 'edit_text_translate', prompt: '将选中部分翻译成英文；若已是英文则译成中文' },
-    translate_zh: { title: '译成中文', layer: 'L2', intent: 'edit_text_translate_zh', prompt: '将选中部分翻译成中文' },
-    translate_en: { title: '译成英文', layer: 'L2', intent: 'edit_text_translate_en', prompt: '将选中部分翻译成英文' },
-    polish: { title: '完善文案', layer: 'L3', intent: 'edit_text_polish', prompt: '根据现有内容完善选中文案，保持原意，写回选区' },
-    merge: { title: '合并单元格', intent: 'edit_struct', prompt: '合并选中单元格并居中，保留左上角文本；有冲突先提示' },
-    center_span: { title: '跨列居中', intent: 'edit_struct', prompt: '对选中区域做跨列居中，不改动文本内容' },
-    mark_red: { title: '条件标色', layer: 'L3', intent: 'edit_style_mark', prompt: '将选中区域中符合条件的数值标为红色（可先按大于阈值）' },
-    beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域，统一字体、边框与对齐，不改数据。' },
-    unhide: { title: '取消隐藏', intent: 'edit_style', prompt: '取消选中范围内被隐藏的行或列' },
-    row_height: { title: '调节行距', intent: 'edit_style', prompt: '根据字数调节选中区域行高，使内容完整可见' },
-    tidy: { title: '整理数据', intent: 'tidy', prompt: '整理选中区域，清理空白与明显异常，不改业务含义。' },
-    sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中关键列排序' },
-    batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
-    to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格中的文本数字转为可计算数字，保留显示口径' },
-    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
-    split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
-    dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
-    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下生成明细行，写在表头下方，表头保持不变。' },
-    create: { title: '新建表格', layer: 'L3', intent: 'build_table_create', prompt: '在选区锚点起新建一张表' },
-    clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选区结构生成同款表' },
-    chart: { title: '生成图表', layer: 'L3', intent: 'build_chart', prompt: '根据选区生成图表' },
-    explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话解释选中公式在算什么，并指出依赖单元格' },
-    check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域公式错误与不一致引用，列出问题' }
+    sum: { title: '求和', layer: 'L1', intent: 'ask_calc', prompt: '计算选中区域的求和结果。' },
+    avg: { title: '平均值', layer: 'L1', intent: 'ask_calc_avg', prompt: '计算选中区域的平均值。' },
+    total: { title: '合计', layer: 'L1', intent: 'ask_view', prompt: '计算选中区域的合计。' },
+    sum_view: { title: '仅告知合计', layer: 'L1', intent: 'ask_view', prompt: '计算选中区域合计，只告诉我结果，不要改表格。' },
+    analyze: { title: '汇总分析', layer: 'L3', intent: 'ask_analyze', prompt: '按分类汇总选中数据，计算合计和占比，并给出简要结论。' },
+    fill_down: { title: '向下填充', layer: 'L3', intent: 'fill_cells', prompt: '按上方已有内容的规律，向下填满选中区域内的空白单元格。' },
+    fill_seq: { title: '填充序号', layer: 'L3', intent: 'fill_cells_seq', prompt: '在选中区域按顺序填入序号。' },
+    fill_blank: { title: '填充空白', layer: 'L3', intent: 'fill_cells_blank', prompt: '为选中区域的空白单元格补上合理内容，优先沿用上方同类值。' },
+    translate: { title: '翻译', layer: 'L2', intent: 'edit_text_translate', prompt: '把选中文本译成英文；若已是英文则译成中文，专有名词保持原样。' },
+    translate_zh: { title: '译成中文', layer: 'L2', intent: 'edit_text_translate_zh', prompt: '把选中文本翻译成中文，专有名词保持原样。' },
+    translate_en: { title: '译成英文', layer: 'L2', intent: 'edit_text_translate_en', prompt: '把选中文本翻译成英文，专有名词保持原样。' },
+    polish: { title: '完善文案', layer: 'L3', intent: 'edit_text_polish', prompt: '在保持原意的前提下，把选中文案写得更完整通顺，并写回选区。' },
+    merge: { title: '合并单元格', intent: 'edit_struct', prompt: '合并选中单元格并居中，保留左上角的文字。' },
+    center_span: { title: '跨列居中', intent: 'edit_struct', prompt: '把选中区域做跨列居中，文字内容不要改。' },
+    mark_red: { title: '条件标色', layer: 'L3', intent: 'edit_style_mark', prompt: '把选中区域里大于平均值的数值标成红色。' },
+    beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域：统一字体、边框与对齐，不改动单元格里的数据。' },
+    unhide: { title: '取消隐藏', intent: 'edit_style', prompt: '取消选中范围内被隐藏的行或列，让内容重新显示。' },
+    row_height: { title: '调节行距', intent: 'edit_style', prompt: '按内容多少调节选中区域行高，让文字完整显示。' },
+    tidy: { title: '整理数据', intent: 'tidy', prompt: '整理选中区域：去掉多余空行空格，修正明显错位，保持原有业务含义不变。' },
+    sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中列排序，让数据按从高到低或字母顺序排列。' },
+    batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，例如统一替换、去掉前缀或改年份。' },
+    to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格里的文本数字转成可计算的数字，显示样式尽量保持不变。' },
+    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中单元格提取姓名、部门、电话、金额等字段，按原行写到旁列。' },
+    split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按逗号、竖线等分隔符拆成多列，原列内容保持不动。' },
+    dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列中的重复值，用底色标出重复行。' },
+    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
+    create: { title: '新建表格', layer: 'L3', intent: 'build_table_create', prompt: '在选区起点新建一张表，按需求生成列和示例内容。' },
+    clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按已有表格结构，在选区起点生成一张同款表。' },
+    chart: { title: '生成图表', layer: 'L3', intent: 'build_chart', prompt: '根据选中数据生成一张图表，放在选区附近。' },
+    explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话说明选中单元格公式在算什么，以及用到了哪些单元格。' },
+    check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域里的公式，找出算错、引用不一致的地方并列出问题。' }
   };
 
   var BUILD_CMD_IDS = { create: 1, clone: 1, fill_form: 1, chart: 1 };
 
-  /* 置入文案：只写任务句；缺材料引导不进文案（§4） */
+  /* 置入文案：只写可执行任务句；缺材料不靠文案教用户操作 */
   function buildCmdPrompt(id, ctx) {
     ctx = ctx || {};
     var anchor = ctx.anchorA1 || ctx.a1Start || 'A1';
@@ -278,6 +278,7 @@
     var sheetHeaders = ctx.sheetHeaderCells || [];
     var sheetRange = ctx.sheetDataRange || '';
     var emptySel = ctx.shape === 'empty_block' || (ctx.emptyRatio >= 0.75 && !ctx.hasHeader);
+    var scope = range ? ('选区 ' + range) : '选中区域';
     if (id === 'create') {
       return '在 ' + anchor + ' 起新建一张表，列和内容按下列需求生成：费用台账，含日期、科目、金额、部门';
     }
@@ -291,7 +292,6 @@
       return '按选区 ' + range + ' 的结构，在 ' + anchor + ' 起生成一张同款表。';
     }
     if (id === 'fill_form' || id === 'fill') {
-      /* 整体按表头生成明细，不是对已有内容格做定向填空 */
       return '按表头「' + (headers.length ? headers.join('、') : '（表头）') + '」向下生成明细行，写在表头下方，表头保持不变。';
     }
     if (id === 'chart') {
@@ -299,16 +299,43 @@
         return '参考当前工作表' + (sheetRange ? ('数据区 ' + sheetRange) : '已有数据') +
           '，在 ' + anchor + ' 附近生成相关图表。';
       }
-      return '根据选区 ' + range + ' 生成图表。';
+      return '根据选区 ' + range + ' 生成一张图表，放在选区附近。';
     }
     if (id === 'beautify') {
-      return '美化选中区域，统一字体、边框与对齐，不改数据。';
+      return '美化' + scope + '：统一字体、边框与对齐，不改动单元格里的数据。';
     }
     if (id === 'tidy') {
-      return '整理选中区域，清理空白与明显异常，不改业务含义。';
+      return '整理' + scope + '：去掉多余空行空格，修正明显错位，保持原有业务含义不变。';
     }
-    var s = RULE_CMDS[id] || SHORT_CMDS[id];
-    return (s && s.prompt) || '';
+    if (id === 'dedupe') {
+      return '找出' + scope + '中的重复值，用底色标出重复行。';
+    }
+    if (id === 'translate' || id === 'translate_en' || id === 'translate_zh') {
+      if (id === 'translate_zh') return '把' + scope + '的文本翻译成中文，专有名词保持原样。';
+      if (id === 'translate_en') return '把' + scope + '的文本翻译成英文，专有名词保持原样。';
+      return '把' + scope + '的文本译成英文；若已是英文则译成中文，专有名词保持原样。';
+    }
+    if (id === 'extract') {
+      return '从' + scope + '提取姓名、部门、电话、金额等字段，按原行写到旁列。';
+    }
+    if (id === 'split') {
+      return '把' + scope + '按逗号、竖线等分隔符拆成多列，原列内容保持不动。';
+    }
+    if (id === 'batch' || id === 'batch_edit') {
+      return '按同一规则批量修改' + scope + '的内容，例如统一替换、去掉前缀或改年份。';
+    }
+    if (id === 'fill_down') {
+      return '按上方已有内容的规律，向下填满' + scope + '内的空白单元格。';
+    }
+    if (id === 'sort') {
+      return '对' + scope + '按关键字段排序。';
+    }
+    if (id === 'sum') return '计算' + scope + '的求和结果。';
+    if (id === 'avg') return '计算' + scope + '的平均值。';
+    if (id === 'mark_red') return '把' + scope + '里大于平均值的数值标成红色。';
+    if (id === 'analyze') return '按分类汇总' + scope + '，计算合计和占比，并给出简要结论。';
+    var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
+    return (cmd && cmd.prompt) || '';
   }
 
   function shortCmd(id, ctx) {
@@ -1535,9 +1562,8 @@
     }
     var rule = id && RULE_CMDS[id];
     if (!rule) return item;
-    var prompt = (ctx && BUILD_CMD_IDS[id]) || id === 'beautify' || id === 'tidy'
-      ? buildCmdPrompt(id, ctx)
-      : (item.prompt || rule.prompt);
+    /* 有选区上下文时统一走 buildCmdPrompt，避免缓存旧的实现口吻文案 */
+    var prompt = ctx ? buildCmdPrompt(id, ctx) : (item.prompt || rule.prompt);
     return {
       id: id,
       title: rule.title,
