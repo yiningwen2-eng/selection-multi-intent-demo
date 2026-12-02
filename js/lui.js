@@ -335,15 +335,25 @@
       case 'formula_block':
         ids = ['sum', 'explain_fx', 'to_num', 'check_fx']; break;
       case 'data_block_num':
+        /* 纯数值块：不主动推提取 */
         ids = emptyish
           ? ['sum', 'fill_down', 'mark_red', 'tidy']
           : ['sum', 'to_num', 'mark_red', 'tidy']; break;
       case 'data_block_text':
-        ids = ['translate', 'batch', 'tidy', 'beautify']; break;
+        /* 文本明细：提取与翻译并列，优先拆字段 */
+        ids = ['extract', 'translate', 'batch', 'tidy']; break;
       case 'data_block_mixed':
+        /* 文数混杂：提取优先，其次整理/计算 */
+        ids = ['extract', 'tidy', 'sum', 'batch']; break;
       case 'data_block':
       default:
         ids = ['sum', 'tidy', 'beautify', 'sort']; break;
+    }
+    /* 单元格内同时有文本与数字（混杂）时，主动抬升「提取」；纯数值不抬 */
+    if (ctx.textCount > 0 && ctx.numCount > 0 &&
+        shape !== 'numeric_col' && shape !== 'data_block_num' && shape !== 'formula_block' &&
+        ids.indexOf('extract') < 0) {
+      ids.splice(0, 0, 'extract');
     }
     /* 规则层升权/降权：只在不会破坏场景主序列时插入。 */
     if (emptyish && shape !== 'empty_block' && shape !== 'header_only' &&
