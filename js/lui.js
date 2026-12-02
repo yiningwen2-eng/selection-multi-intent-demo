@@ -1150,7 +1150,6 @@
     if (action === 'fill_prompt' || fromLite) {
       openBar(ctx, text);
       if (previewVariant()) showPreviewForItem(ctx, item);
-      toastLite('已填入「' + (item.title || item.label) + '」· 可改后再发');
       return;
     }
     if (action === 'focus_input' || item.contentType === 'instruction') {
