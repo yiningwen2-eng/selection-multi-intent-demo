@@ -414,9 +414,9 @@ button.lui-lite-expand:hover,
   max-height: min(420px, 62vh); overflow: hidden;
 }
 .lui-frequent-menu.is-manage {
-  width: 300px; min-width: 300px; max-width: 300px;
+  /* 与置顶面板同宽同锚点，只换内容，避免字号/宽度一起跳 */
+  width: 240px; min-width: 240px; max-width: 240px;
   padding: 0;
-  /* 仍贴右下锚点，向左变宽，不上下跳动 */
 }
 .lui-frequent-sec {
   padding: 6px 8px 2px; font-size: 11px; color: #9ca3af;
@@ -439,49 +439,50 @@ button.lui-lite-expand:hover,
 .lui-frequent-more:hover { background: #eff6ff; }
 
 .lui-cmd-manage-hd {
-  display: flex; align-items: center; gap: 4px;
-  padding: 10px 10px 6px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 2px;
+  padding: 6px 6px 4px; flex-shrink: 0;
 }
 .lui-cmd-back {
-  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
-  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 16px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
 }
 .lui-cmd-back:hover { background: #f3f4f6; color: #111; }
-.lui-cmd-manage-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: #111827; }
-.lui-cmd-manage-count { margin-left: 4px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+/* 与置顶指令面板一致：标题/列表 12px，辅文 11px */
+.lui-cmd-manage-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #111827; }
+.lui-cmd-manage-count { margin-left: 4px; font-size: 11px; font-weight: 400; color: #9ca3af; }
 .lui-cmd-manage-x {
-  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
-  font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 16px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
 }
 .lui-cmd-manage-x:hover { background: #f3f4f6; color: #111; }
 .lui-cmd-combo-bar {
-  display: flex; gap: 6px; padding: 0 12px 6px; align-items: center; flex-shrink: 0;
+  display: flex; gap: 6px; padding: 0 8px 4px; align-items: center; flex-shrink: 0;
 }
 .lui-cmd-combo {
-  flex: 1; height: 32px; padding: 0 10px; border: 1px solid #e5e7eb; border-radius: 8px;
-  font-size: 13px; outline: none; min-width: 0; box-sizing: border-box;
+  flex: 1; height: 28px; padding: 0 8px; border: 1px solid #e5e7eb; border-radius: 6px;
+  font-size: 12px; outline: none; min-width: 0; box-sizing: border-box;
 }
 .lui-cmd-combo:focus { border-color: #93c5fd; }
 .lui-cmd-add-ok {
-  height: 32px; padding: 0 10px; border: 0; border-radius: 8px; flex-shrink: 0;
+  height: 28px; padding: 0 8px; border: 0; border-radius: 6px; flex-shrink: 0;
   background: #2563eb; color: #fff; font-size: 12px; cursor: pointer;
 }
 .lui-cmd-tip {
-  padding: 0 12px 6px; font-size: 11px; color: #9ca3af; line-height: 1.35; flex-shrink: 0;
+  padding: 0 8px 4px; font-size: 11px; color: #9ca3af; line-height: 1.35; flex-shrink: 0;
 }
 .lui-cmd-manage-body {
-  flex: 1 1 auto; overflow: auto; padding: 0 6px 10px; min-height: 0;
+  flex: 1 1 auto; overflow: auto; padding: 0 4px 6px; min-height: 0;
   max-height: 260px;
 }
-.lui-cmd-empty { padding: 10px 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
+.lui-cmd-empty { padding: 6px 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
 .lui-cmd-row {
-  display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 8px;
+  display: flex; align-items: center; gap: 4px; padding: 0 2px; border-radius: 6px;
 }
-.lui-cmd-row:hover { background: #f3f4f6; }
+.lui-cmd-row:hover { background: #edf4ff; }
 .lui-cmd-row-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
-  border: 0; background: transparent; text-align: left; padding: 8px 6px;
-  font-size: 13px; color: #1f2937; cursor: pointer;
+  border: 0; background: transparent; text-align: left; padding: 7px 8px;
+  font-size: 12px; color: #1f2937; cursor: pointer;
 }
 .lui-cmd-row-lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lui-cmd-tag {
@@ -493,8 +494,8 @@ button.lui-lite-expand:hover,
 }
 .lui-cmd-row:hover .lui-cmd-row-acts { display: inline-flex; }
 .lui-cmd-ico {
-  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent;
-  font-size: 13px; cursor: pointer; color: #6b7280;
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 12px; cursor: pointer; color: #6b7280;
 }
 .lui-cmd-ico:hover { background: #e5e7eb; color: #111; }
 .lui-cmd-ico.is-on { color: #d97706; }
