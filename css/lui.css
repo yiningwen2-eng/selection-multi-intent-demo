@@ -1009,6 +1009,9 @@ button.lui-lite-expand:hover,
 .lui-task-meta {
   margin-top: 4px; font-size: 11px; color: var(--kd-color-text-tertiary);
 }
+.lui-task-range {
+  margin-top: 4px; font-size: 12px; color: var(--kd-color-text-tertiary);
+}
 .lui-task-tools {
   display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
 }

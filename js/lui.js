@@ -256,7 +256,7 @@
     sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中关键列排序' },
     batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
     to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格中的文本数字转为可计算数字，保留显示口径' },
-    extract: { title: '提取文字', layer: 'L3', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
+    extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
     split: { title: '分列', layer: 'L3', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
     fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下填写合理示例明细' },
@@ -1182,6 +1182,12 @@
     if (kind === 'count') return String(val);
     return '¥' + Number(val).toLocaleString('en-US');
   }
+  function calcFormulaFor(kind, a1) {
+    var r = a1 || 'A1';
+    if (kind === 'avg') return '=AVERAGE(' + r + ')';
+    if (kind === 'count') return '=COUNT(' + r + ')';
+    return '=SUM(' + r + ')';
+  }
   function writeCalcBeside(ctx, value, place) {
     if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
     return EditorAPI.apply(cur.tab.id, {
@@ -1191,12 +1197,39 @@
       value: value
     }, ctx);
   }
-  /* L1/L2：整块任务面板。计算：同族模式切换 + 明确落点写回；翻译：语言 + 替换/旁边。不做跨能力 Tab。 */
+  function demoExtractLines(ctx) {
+    var parts = String(ctx && ctx.text || '').split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!parts.length) parts = ['字段1', '字段2', '字段3'];
+    return parts.slice(0, 8);
+  }
+  function writeExtractBeside(ctx, lines) {
+    if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
+    var rg = ctx.range;
+    var c = rg.c2 + 1;
+    var anchor = String.fromCharCode(65 + Math.min(c, 25)) + rg.r1;
+    var rows = (lines || []).map(function (x) { return [x]; });
+    if (!rows.length) return Promise.resolve(false);
+    return EditorAPI.apply(cur.tab.id, {
+      type: 'et.fillRange',
+      anchor: anchor,
+      rows: rows
+    }, ctx).then(function () { return true; });
+  }
+  function taskKindOf(item) {
+    var id = (item && item.id) || '';
+    var intent = (item && item.intent) || '';
+    var title = (item && (item.title || item.label)) || '';
+    var layer = (item && item.layer) || 'L3';
+    if (layer === 'L1' || /ask_calc|ask_view/.test(intent) || /求和|平均|合计|计数/.test(title)) return 'calc';
+    if (id === 'extract' || intent === 'edit_text_extract' || title === '提取文字') return 'extract';
+    if (layer === 'L2' || /translate/.test(id) || /translate/.test(intent) || /翻译|译成/.test(title)) return 'translate';
+    return '';
+  }
+  /* 本期直接出结果三类：A 聚合问数 / B 翻译 / C 提取。确认动作不含「仅查看」。 */
   function showLayerTask(ctx, item) {
     closeTaskLayer();
-    var layer = item.layer || 'L3';
-    if (layer === 'L3') return false;
-    var isTranslate = layer === 'L2';
+    var kind = taskKindOf(item);
+    if (!kind) return false;
     closeLiteRec(false, true);
     closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip();
     if (barEl) closeBar('replace');
@@ -1206,43 +1239,59 @@
       { id: 'avg', title: '平均值' },
       { id: 'count', title: '计数' }
     ];
-    var taskTitle = item.title || (isTranslate ? '翻译' : '求和');
+    var taskTitle = item.title || (kind === 'translate' ? '翻译' : kind === 'extract' ? '提取文字' : '求和');
     var calcKind = /平均/.test(taskTitle) ? 'avg' : (/计数|个数/.test(taskTitle) ? 'count' : 'sum');
     var calcVal = demoCalcValue(ctx, calcKind);
     var lang = /中文/.test(taskTitle) ? 'zh' : 'en';
+    var extractLines = demoExtractLines(ctx);
+    var rangeLabel = (ctx && (ctx.a1 || ctx.a1Start)) || '';
     function resultHtml() {
-      if (isTranslate) {
+      if (kind === 'translate') {
         return demoTranslateLines(ctx, lang).map(function (line) {
           return '<div class="lui-task-line">' + esc(line) + '</div>';
         }).join('');
       }
-      return '<div class="lui-task-value">' + esc(formatCalcDisplay(calcKind, calcVal)) + '</div>';
+      if (kind === 'extract') {
+        return extractLines.map(function (line) {
+          return '<div class="lui-task-line">' + esc(line) + '</div>';
+        }).join('');
+      }
+      return '<div class="lui-task-value">' + esc(formatCalcDisplay(calcKind, calcVal)) + '</div>' +
+        (rangeLabel ? '<div class="lui-task-range">' + esc(rangeLabel) + '</div>' : '');
     }
-    var headHtml = isTranslate
-      ? '<div class="lui-task-head"><b>' + esc(taskTitle) + '</b>' +
-          '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button></div>'
-      : '<div class="lui-task-head lui-task-head-modes">' +
-          '<div class="lui-task-modes" role="tablist">' +
-            CALC_MODES.map(function (m) {
-              return '<button type="button" class="lui-task-mode' + (m.id === calcKind ? ' is-on' : '') +
-                '" data-calc-mode="' + m.id + '" role="tab">' + esc(m.title) + '</button>';
-            }).join('') +
-          '</div>' +
-          '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button>' +
-        '</div>';
-    var toolsHtml = isTranslate
-      ? '<button type="button" data-task-apply>替换选区</button>' +
-        '<button type="button" data-task-side>写到旁边</button>' +
+    var headHtml;
+    if (kind === 'calc') {
+      headHtml = '<div class="lui-task-head lui-task-head-modes">' +
+        '<div class="lui-task-modes" role="tablist">' +
+          CALC_MODES.map(function (m) {
+            return '<button type="button" class="lui-task-mode' + (m.id === calcKind ? ' is-on' : '') +
+              '" data-calc-mode="' + m.id + '" role="tab">' + esc(m.title) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button></div>';
+    } else {
+      headHtml = '<div class="lui-task-head"><b>' + esc(taskTitle) + '</b>' +
+        '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button></div>';
+    }
+    var toolsHtml;
+    if (kind === 'translate') {
+      toolsHtml = '<button type="button" data-task-apply>替换选区</button>' +
         '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
-        '<button type="button" class="is-ghost" data-task-regen>重新生成</button>'
-      : '<button type="button" data-task-below>写到下方</button>' +
-        '<button type="button" data-task-right>写到右侧</button>' +
+        '<button type="button" class="is-ghost" data-task-regen>重新生成</button>';
+    } else if (kind === 'extract') {
+      toolsHtml = '<button type="button" data-task-side>写到旁列</button>' +
         '<button type="button" class="is-ghost" data-task-copy>复制</button>';
+    } else {
+      toolsHtml = '<button type="button" data-task-below>写到下方</button>' +
+        '<button type="button" data-task-right>写到右侧</button>' +
+        '<button type="button" data-task-formula>插入公式</button>' +
+        '<button type="button" class="is-ghost" data-task-copy>复制</button>';
+    }
     barEl = el(
-      '<div class="lui-bar lui-bar-et-entry lui-bar-task" data-task-layer="' + layer + '">' +
+      '<div class="lui-bar lui-bar-et-entry lui-bar-task" data-task-layer="' + (item.layer || '') + '" data-task-kind="' + kind + '">' +
         '<div class="lui-task-panel">' +
           headHtml +
-          (isTranslate
+          (kind === 'translate'
             ? '<div class="lui-task-langs">' +
                 '<button type="button" class="lui-task-lang" data-src-lang>自动检测</button>' +
                 '<span class="lui-task-arrow">→</span>' +
@@ -1264,6 +1313,11 @@
       var box = barEl.querySelector('[data-task-result]');
       if (box) box.innerHTML = resultHtml();
     }
+    function copyText() {
+      if (kind === 'translate') return demoTranslateLines(ctx, lang).join('\n');
+      if (kind === 'extract') return extractLines.join('\n');
+      return String(calcVal);
+    }
     barEl.querySelector('[data-task-close]').addEventListener('click', function () { closeTaskLayer(); });
     Array.prototype.forEach.call(barEl.querySelectorAll('[data-calc-mode]'), function (btn) {
       btn.addEventListener('click', function () {
@@ -1284,8 +1338,7 @@
       });
     }
     barEl.querySelector('[data-task-copy]').addEventListener('click', function () {
-      var text = isTranslate ? demoTranslateLines(ctx, lang).join('\n') : String(calcVal);
-      try { navigator.clipboard.writeText(text); } catch (e) {}
+      try { navigator.clipboard.writeText(copyText()); } catch (e) {}
       toastLite('已复制');
     });
     var regen = barEl.querySelector('[data-task-regen]');
@@ -1297,11 +1350,13 @@
     });
     var sideBtn = barEl.querySelector('[data-task-side]');
     if (sideBtn) sideBtn.addEventListener('click', function () {
-      toastLite('已写到旁边（Demo）');
-      closeTaskLayer();
+      writeExtractBeside(ctx, extractLines).then(function (ok) {
+        toastLite(ok === false ? '写到旁列失败' : '已写入右侧旁列（未改原选区）');
+        closeTaskLayer();
+      });
     });
-    function onWrite(place, label) {
-      writeCalcBeside(ctx, calcVal, place).then(function (ok) {
+    function onWrite(place, label, value) {
+      writeCalcBeside(ctx, value != null ? value : calcVal, place).then(function (ok) {
         toastLite(ok === false ? (label + '失败') : label);
         closeTaskLayer();
       });
@@ -1310,6 +1365,10 @@
     if (belowBtn) belowBtn.addEventListener('click', function () { onWrite('below', '已写到选区下方'); });
     var rightBtn = barEl.querySelector('[data-task-right]');
     if (rightBtn) rightBtn.addEventListener('click', function () { onWrite('right', '已写到选区右侧'); });
+    var formulaBtn = barEl.querySelector('[data-task-formula]');
+    if (formulaBtn) formulaBtn.addEventListener('click', function () {
+      onWrite('below', '已在下方插入公式', calcFormulaFor(calcKind, rangeLabel));
+    });
     barEl.querySelector('[data-task-send]').addEventListener('click', function () {
       var v = (barEl.querySelector('.lui-task-follow-input').value || '').trim();
       if (!v) return;
