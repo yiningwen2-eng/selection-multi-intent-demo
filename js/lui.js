@@ -205,7 +205,7 @@
     create: { title: '新建表格', contentType: 'create_table', prompt: '在选区起点新建一张表，按需求生成列和示例内容。' },
     clone: { title: '做同款', contentType: 'create_table', prompt: '按已有表格结构，在选区起点生成一张同款表。' },
     chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成一张图表，放在选区附近。' },
-    fill: { title: '填表明细', contentType: 'fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
+    fill: { title: '填表明细', contentType: 'fill', prompt: '把粘贴内容或上传文件按选中表头自动对齐列名，填入表头下方空白明细区，表头保持不变。' },
     fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有内容的规律，向下填满选中区域内的空白单元格。' },
     rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '把选中表头改成更短、更好懂的名称，不改变各列原有含义。' },
     freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，向下滚动时表头始终可见。' },
@@ -259,7 +259,7 @@
     extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '提取选中单元格中的文字。' },
     split: { title: '分列', layer: 'L3', intent: 'edit_struct_split', prompt: '把选中列按逗号、竖线等分隔符拆成多列，原列内容保持不动。' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列中的重复值，用底色标出重复行。' },
-    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按选中表头向下生成明细行，写在表头下方，表头保持不变。' },
+    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '把粘贴内容或上传文件按选中表头自动对齐列名，填入表头下方空白明细区，表头保持不变。' },
     create: { title: '新建表格', layer: 'L3', intent: 'build_table_create', prompt: '在选区起点新建一张表，按需求生成列和示例内容。' },
     clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按已有表格结构，在选区起点生成一张同款表。' },
     chart: { title: '生成图表', layer: 'L3', intent: 'build_chart', prompt: '根据选中数据生成一张图表，放在选区附近。' },
@@ -292,7 +292,8 @@
       return '按选区 ' + range + ' 的结构，在 ' + anchor + ' 起生成一张同款表。';
     }
     if (id === 'fill_form' || id === 'fill') {
-      return '按表头「' + (headers.length ? headers.join('、') : '（表头）') + '」向下生成明细行，写在表头下方，表头保持不变。';
+      var hdr = headers.length ? headers.join('、') : '（表头）';
+      return '把粘贴内容或上传文件按表头「' + hdr + '」自动对齐列名，填入表头下方空白明细区，表头保持不变。';
     }
     if (id === 'chart') {
       if (emptySel || (!ctx.hasPlottableData && ctx.sheetHasPlottableData)) {

@@ -542,10 +542,10 @@
       var bodyAnchor = String(anchor).replace(/\d+$/, String(headerRow + 1));
       return {
         steps: [
-          { type: 'thinking', content: '按表头向下生成明细，表头保持不变。' },
-          { type: 'tool_call', toolName: 'fill_form_rows', content: '在表头下方写入 ' + fillRows.length + ' 行明细',
+          { type: 'thinking', content: '按表头对齐列名，把粘贴/上传内容写入空白明细区，表头不动。' },
+          { type: 'tool_call', toolName: 'fill_form_rows', content: '对齐表头后写入 ' + fillRows.length + ' 行明细',
             action: { type: 'et.fillRange', anchor: bodyAnchor, rows: fillRows } },
-          { type: 'done', content: '已按表头向下生成 ' + fillRows.length + ' 行示例明细，表头未改动。' }
+          { type: 'done', content: '已按表头对齐填入 ' + fillRows.length + ' 行明细，表头未改动。' }
         ]
       };
     }

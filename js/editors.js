@@ -142,6 +142,15 @@
             });
           });
           (seed.headerRows || [1]).forEach(function (hr) { m.marks[hr] = 'header'; });
+          (seed.frameRanges || []).forEach(function (fr) {
+            for (var frR = fr.r1; frR <= fr.r2; frR++) {
+              for (var frC = fr.c1; frC <= fr.c2; frC++) {
+                var frAddr = etAddr(frR, frC);
+                m.cellStyles[frAddr] = m.cellStyles[frAddr] || {};
+                m.cellStyles[frAddr].frame = true;
+              }
+            }
+          });
         } else {
           [seed.header].concat(seed.rows || []).forEach(function (row, ri) {
             row.forEach(function (v, ci) { m.cells[etAddr(ri + 1, ci)] = v; });
@@ -544,6 +553,7 @@
         if (st) {
           if (st.bg) cls += ' cs-' + st.bg;
           if (st.bold) cls += ' cs-bold';
+          if (st.frame) cls += ' cs-frame';
         }
         if (etInPending(m, r, c2)) cls += ' ai-diff-cell'; // AI 未决改动格（紫色内描边，不盖底色）
         body += '<td data-r="' + r + '" data-c="' + c2 + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' +

@@ -642,6 +642,12 @@ html, body { min-width: 0; }
 .et-grid td.cs-zebra { background: var(--kd-color-fill-light); }   /* 斑马纹：隔行浅底 */
 .et-grid td.cs-header { background: var(--kd-color-fill-medium); } /* 表头：底 */
 .et-grid td.cs-bold { font-weight: var(--kd-font-weight-bold); }   /* 表头：加粗 */
+/* 空壳子表外框：比默认网格线更深一档，表头+空明细仍看得出「一张表」 */
+.et-grid td.cs-frame { border-color: var(--kd-color-line-medium); background: var(--kd-color-fill-base); }
+.et-grid td.cs-frame.et-mark-header {
+  background: var(--kd-color-brand-light);
+  border-color: var(--kd-color-line-medium);
+}
 
 /* ── 演示（wpp）画布 ── */
 .wpp-thumb-panel {
