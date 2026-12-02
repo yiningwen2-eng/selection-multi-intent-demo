@@ -1002,6 +1002,16 @@ button.lui-lite-expand:hover,
   font-size: 14px; line-height: 1.5; color: var(--kd-color-text-primary);
   word-break: break-word;
 }
+.lui-task-extract-body {
+  max-height: 220px; overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--kd-color-line-light);
+  border-radius: 8px;
+  background: var(--kd-color-fill-base);
+  white-space: pre-wrap;
+  font-size: 13px; line-height: 1.55;
+  color: var(--kd-color-text-primary);
+}
 .lui-task-line + .lui-task-line { margin-top: 4px; }
 .lui-task-value {
   font-size: 26px; line-height: 1.2; font-weight: 600; color: var(--kd-color-text-public);
