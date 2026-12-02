@@ -1353,6 +1353,7 @@
     var rg = m.selRange;
     if (rg) {
       var vals = [];
+      var cellEntries = []; /* 保序格清单：提取/分列按行对齐旁列写入用 */
       var total = 0, empty = 0, headerLike = false;
       var firstRowFilled = 0, firstRowTotal = 0;
       var formulaCount = 0, numCount = 0, textCount = 0;
@@ -1368,7 +1369,8 @@
           if (!v) empty++;
           else {
             var s = String(v);
-            if (vals.length < 20) vals.push(s);
+            cellEntries.push({ r: r, c: c, text: s });
+            if (vals.length < 40) vals.push(s);
             if (typeof v === 'string' && v.charAt(0) === '=') formulaCount++;
             else if (!isNaN(parseFloat(v)) && String(v).trim() !== '') numCount++;
             else textCount++;
@@ -1508,7 +1510,8 @@
       var rangeA1 = etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2);
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: rangeA1, a1Start: anchorA1, anchorA1: anchorA1, rangeA1: rangeA1,
-        text: vals.join('\n'), samples: vals.slice(), emptyRatio: emptyRatio, headerLike: headerLike,
+        text: vals.join('\n'), samples: vals.slice(), cellEntries: cellEntries,
+        emptyRatio: emptyRatio, headerLike: headerLike,
         headerCells: headerCells, hasHeader: !!hasHeader, hasStructure: !!hasStructure,
         hasPlottableData: !!hasPlottableData,
         sheetHasStructure: !!sheetHasStructure, sheetHasPlottableData: !!sheetHasPlottableData,
