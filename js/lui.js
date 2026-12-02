@@ -1315,7 +1315,7 @@
       closeBar('task');
     }
   }
-  /* 双向译文表：优先整句，再词组；禁止 EN: 假前缀 */
+  /* 统一 [英文, 中文]；缺词会导致原文回显 */
   var TRANSLATE_PAIRS = [
     ['Customer visit in East China', '华东客户拜访'],
     ['Channel dinner with partner', '渠道伙伴晚宴'],
@@ -1326,6 +1326,8 @@
     ['Internal training workshop', '内部培训工作坊'],
     ['Follow-up customer visit', '客户回访'],
     ['Appreciation dinner', '答谢宴'],
+    ['Printer cartridge refill', '打印机硒鼓更换'],
+    ['Joint visit with channel', '渠道联合拜访'],
     ['Local transportation', '市内交通'],
     ['Afternoon tea with prospect', '潜客下午茶'],
     ['Chengdu customer travel', '成都客户差旅'],
@@ -1337,11 +1339,11 @@
     ['Partner appreciation', '伙伴答谢'],
     ['Monthly office restock', '月度办公补货'],
     ['Pending itinerary', '行程待定'],
-    ['销售部', 'Sales Dept'], ['市场部', 'Marketing Dept'], ['综合部', 'General Affairs'],
-    ['人资部', 'HR Dept'], ['财务部', 'Finance Dept'],
-    ['差旅', 'Travel'], ['招待', 'Entertainment'], ['办公', 'Office'], ['培训', 'Training'], ['交通', 'Transport'],
-    ['已报销', 'Reimbursed'], ['待发票', 'Awaiting invoice'], ['审批中', 'In approval'], ['草稿', 'Draft'],
-    ['北京', 'Beijing'], ['上海', 'Shanghai'], ['深圳', 'Shenzhen'], ['广州', 'Guangzhou'], ['杭州', 'Hangzhou'], ['成都', 'Chengdu']
+    ['Sales Dept', '销售部'], ['Marketing Dept', '市场部'], ['General Affairs', '综合部'],
+    ['HR Dept', '人资部'], ['Finance Dept', '财务部'],
+    ['Travel', '差旅'], ['Entertainment', '招待'], ['Office', '办公'], ['Training', '培训'], ['Transport', '交通'],
+    ['Reimbursed', '已报销'], ['Awaiting invoice', '待发票'], ['In approval', '审批中'], ['Draft', '草稿'],
+    ['Beijing', '北京'], ['Shanghai', '上海'], ['Shenzhen', '深圳'], ['Guangzhou', '广州'], ['Hangzhou', '杭州'], ['Chengdu', '成都']
   ];
   function looksEnglish(text) {
     var t = String(text || '');
@@ -1349,17 +1351,21 @@
     var zh = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
     return en > zh;
   }
+  /* 按目标语向取对立侧；先整句精确命中，再按长词替换 */
   function translateOne(text, toLang) {
     var s = String(text || '').trim();
     if (!s) return s;
-    var i, pair, from, to;
+    var i, pair, en, zh, from, to;
     for (i = 0; i < TRANSLATE_PAIRS.length; i++) {
       pair = TRANSLATE_PAIRS[i];
-      from = toLang === 'zh' ? pair[0] : pair[1];
-      to = toLang === 'zh' ? pair[1] : pair[0];
-      if (s === from) return to;
+      en = pair[0];
+      zh = pair[1];
+      if (toLang === 'zh') {
+        if (s === en) return zh;
+      } else {
+        if (s === zh) return en;
+      }
     }
-    /* 整句包含：按长词优先替换 */
     var out = s;
     var pairs = TRANSLATE_PAIRS.slice().sort(function (a, b) {
       var la = toLang === 'zh' ? a[0].length : a[1].length;
