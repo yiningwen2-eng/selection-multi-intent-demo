@@ -226,7 +226,7 @@
     translate: { title: '翻译', contentType: 'instruction', prompt: '把选中文本翻译成中文；若已是中文则译成英文，专有名词保持原样' },
     batch_edit: { title: '批量修改', contentType: 'instruction', prompt: '按同一规则批量改选中内容（替换/删前缀/改年份等），先列出将改动的示例再执行' },
     merge_cells: { title: '合并单元格', contentType: 'instruction', prompt: '合并选中单元格并居中，保留左上角文本；冲突内容先提示' },
-    extract: { title: '提取信息', contentType: 'instruction', prompt: '从选中文本中提取关键字段（日期/金额/人名/部门），整理成表格列' },
+    extract: { title: '提取文字', contentType: 'instruction', layer: 'L2', prompt: '从选中内容提取文字或关键字段' },
     classify: { title: '分类标注', contentType: 'instruction', prompt: '按内容给选中列做分类标注，并新增一列类别标签' },
     pivot: { title: '做汇总', contentType: 'instruction', prompt: '按科目或部门对选中数据做汇总表，给出合计与占比' },
     sort_filter: { title: '排序筛选', contentType: 'instruction', prompt: '为选中数据开启筛选，并按金额从高到低排序' }
@@ -1208,9 +1208,31 @@
     }, ctx);
   }
   function demoExtractLines(ctx) {
-    var parts = String(ctx && ctx.text || '').split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!parts.length) parts = ['字段1', '字段2', '字段3'];
-    return parts.slice(0, 8);
+    var raw = String(ctx && ctx.text || '');
+    var chunks = raw.split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!chunks.length) return ['字段1', '字段2', '字段3'];
+    var out = [];
+    chunks.forEach(function (chunk) {
+      var phone = chunk.match(/1[3-9]\d{9}/);
+      var money = chunk.match(/(\d+(?:\.\d+)?)\s*元/);
+      if (!money) money = chunk.match(/(?:金额|预算|意向|预计|差旅|月费)\s*(\d+(?:\.\d+)?)/);
+      var dept = chunk.match(/销售部|市场部|综合部|华东|华南|北京|上海|深圳|广州/);
+      var name = chunk.match(/([\u4e00-\u9fa5]{2,3})(?=\s|｜|\/|$)/);
+      if (name || phone || money || dept) {
+        if (name) out.push('姓名：' + name[1]);
+        if (dept) out.push('地区/部门：' + dept[0]);
+        if (phone) out.push('电话：' + phone[0]);
+        if (money) out.push('金额：' + (money[1] || money[0]));
+      } else {
+        out.push(chunk);
+      }
+    });
+    var seen = {};
+    return out.filter(function (x) {
+      if (seen[x]) return false;
+      seen[x] = true;
+      return true;
+    }).slice(0, 10);
   }
   function writeExtractBeside(ctx, lines) {
     if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
@@ -1225,19 +1247,49 @@
       rows: rows
     }, ctx).then(function () { return true; });
   }
+  function resolveRecItem(item) {
+    if (!item) return item;
+    var title = item.title || item.label || '';
+    var id = item.id || '';
+    if (!id) {
+      Object.keys(RULE_CMDS).some(function (k) {
+        if (RULE_CMDS[k].title === title) { id = k; return true; }
+        return false;
+      });
+      if (!id && /提取/.test(title)) id = 'extract';
+      if (!id && /翻译|译成/.test(title)) id = 'translate';
+      if (!id && /求和|合计/.test(title)) id = 'sum';
+      if (!id && /平均/.test(title)) id = 'avg';
+      if (!id && /计数|个数/.test(title)) id = 'count';
+    }
+    var rule = id && RULE_CMDS[id];
+    if (!rule) return item;
+    return {
+      id: id,
+      title: rule.title,
+      label: rule.title,
+      prompt: item.prompt || rule.prompt,
+      contentType: item.contentType || rule.contentType,
+      intent: rule.intent || item.intent || id,
+      layer: rule.layer || item.layer || 'L3',
+      action: item.action || 'fill_prompt'
+    };
+  }
   function taskKindOf(item) {
+    item = resolveRecItem(item) || item;
     var id = (item && item.id) || '';
     var intent = (item && item.intent) || '';
     var title = (item && (item.title || item.label)) || '';
     var layer = (item && item.layer) || 'L3';
+    if (id === 'extract' || intent === 'edit_text_extract' || /提取/.test(title)) return 'extract';
     if (layer === 'L1' || /ask_calc|ask_view/.test(intent) || /求和|平均|合计|计数/.test(title)) return 'calc';
-    if (id === 'extract' || intent === 'edit_text_extract' || title === '提取文字') return 'extract';
-    if (layer === 'L2' || /translate/.test(id) || /translate/.test(intent) || /翻译|译成/.test(title)) return 'translate';
+    if (/translate/.test(id) || /translate/.test(intent) || /翻译|译成/.test(title) || layer === 'L2') return 'translate';
     return '';
   }
   /* 本期直接出结果三类：A 聚合问数 / B 翻译 / C 提取。确认动作不含「仅查看」。 */
   function showLayerTask(ctx, item) {
     closeTaskLayer();
+    item = resolveRecItem(item);
     var kind = taskKindOf(item);
     if (!kind) return false;
     closeLiteRec(false, true);
@@ -1396,6 +1448,7 @@
 
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
+    item = resolveRecItem(item);
     var action = item.action || '';
     var text = item.prompt || item.label || item.title || '';
     if (showLayerTask(ctx, item)) return;
@@ -2531,7 +2584,7 @@
         clearInputPreview();
       });
       chipEl.addEventListener('click', function () {
-        var chip = chips[+chipEl.getAttribute('data-i')];
+        var chip = resolveRecItem(chips[+chipEl.getAttribute('data-i')]);
         if (showLayerTask(ctx, chip)) return;
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
