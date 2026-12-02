@@ -1379,8 +1379,10 @@
                 (/[\u4e00-\u9fa5]/.test(s) && /\d/.test(s) && (s.length >= 8 || /[｜|/\s]/.test(s)))) {
               extractHit++;
             }
-            /* 可分列：逗号/竖线等切出 ≥2 段 */
+            /* 可分列：逗号/中英文竖线/分号等切出 ≥2 段 */
             if (/[,，|｜/;；]/.test(s) && s.split(/[,，|｜/;；]/).filter(Boolean).length >= 2) splitHit++;
+            /* 空格较少、竖线/逗号密集时也计分列 */
+            else if ((s.match(/[|｜]/g) || []).length >= 2) splitHit++;
             if (!uniq[s]) { uniq[s] = 1; uniqCount++; }
           }
           if (r === rg.r1) {
@@ -1390,8 +1392,9 @@
         }
       }
       var filledCells = Math.max(1, total - empty);
-      var canExtract = extractHit >= 2 || (extractHit / filledCells >= 0.4);
-      var canSplit = splitHit >= 2 || (splitHit / filledCells >= 0.4);
+      var canExtract = extractHit >= 1 || (extractHit / filledCells >= 0.3);
+      /* 有分隔符即视为可分列；整列里只要一定比例带分隔符就推分列 */
+      var canSplit = splitHit >= 1 || (splitHit / filledCells >= 0.25);
       var dupLikely = filledCells >= 4 && uniqCount / filledCells <= 0.75;
       /* 首行像表头：首行有文案、下方多为空或选区偏空白 */
       if (firstRowTotal >= 2 && firstRowFilled / firstRowTotal >= 0.6) {
