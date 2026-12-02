@@ -956,30 +956,91 @@ button.lui-lite-expand:hover,
 .lui-preview-attachment small { color: #7190bd; }
 .lui-preview-attachment button { border: 0; background: transparent; color: #7190bd; cursor: pointer; padding: 0 2px; }
 
-/* 任务分层：L1 问数结果 / L2 翻译确认；L3 继续走输入框 */
-.lui-task-layer {
-  position: fixed; z-index: 10070; width: 236px; box-sizing: border-box;
-  padding: 10px 12px; background: var(--kd-color-fill-base);
-  border: 1px solid var(--kd-color-line-regular); border-radius: 12px;
-  box-shadow: var(--kd-box-shadow-large); color: var(--kd-color-text-primary);
+/* 任务分层：L1/L2 统一任务面板（结果即面板，输入嵌底部；无独立结果卡、无下方 chips） */
+.lui-bar.lui-bar-task {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
 }
-.lui-task-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
-.lui-task-head button { width: 20px; height: 20px; border-radius: 50%; color: var(--kd-color-icon-secondary); cursor: pointer; }
-.lui-task-head button:hover { background: var(--kd-color-state-hover); }
-.lui-task-value { margin-top: 10px; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--kd-color-text-public); }
-.lui-task-copy { display: grid; gap: 4px; margin-top: 8px; font-size: 11px; color: var(--kd-color-text-tertiary); }
-.lui-task-copy b { color: var(--kd-color-text-secondary); font-weight: 400; }
-.lui-task-copy .is-result { color: var(--kd-color-text-public); }
-.lui-task-actions { display: flex; gap: 6px; margin-top: 12px; }
-.lui-task-actions button {
-  flex: 1; height: 26px; border: 1px solid var(--kd-color-line-light);
-  border-radius: 999px; background: var(--kd-color-fill-base);
-  color: var(--kd-color-text-secondary); font-size: 11px; cursor: pointer;
+.lui-task-panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px 12px;
+  background: var(--kd-color-fill-base);
+  border: 1px solid var(--kd-color-line-regular);
+  border-radius: 14px;
+  box-shadow: var(--kd-box-shadow-large);
+  color: var(--kd-color-text-primary);
 }
-.lui-task-actions button:first-child { border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff; }
-/* L1/L2 嵌入 S2：与输入框和推荐区共用一个面板，不再另起画布浮层 */
-.lui-bar > .lui-task-layer {
-  position: relative; left: auto !important; top: auto !important;
-  width: calc(100% - 48px); margin: 8px 12px 0 36px;
-  box-shadow: none; border-radius: 12px; z-index: auto;
+.lui-task-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; font-weight: 600; margin-bottom: 10px;
 }
+.lui-task-head b { font-weight: 600; }
+.lui-task-close {
+  width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--kd-color-icon-secondary); cursor: pointer; font-size: 16px; line-height: 1;
+}
+.lui-task-close:hover { background: var(--kd-color-state-hover); }
+.lui-task-langs {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+}
+.lui-task-lang {
+  flex: 1; height: 30px; padding: 0 10px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-light); color: var(--kd-color-text-secondary);
+  font-size: 12px; text-align: left; cursor: pointer;
+}
+.lui-task-lang.is-target {
+  background: #f1f6ff; border-color: var(--kd-color-line-public); color: var(--kd-color-text-public);
+}
+.lui-task-arrow { color: var(--kd-color-text-tertiary); font-size: 13px; flex-shrink: 0; }
+.lui-task-result {
+  min-height: 40px; margin: 2px 0 10px;
+  font-size: 14px; line-height: 1.5; color: var(--kd-color-text-primary);
+  word-break: break-word;
+}
+.lui-task-line + .lui-task-line { margin-top: 4px; }
+.lui-task-value {
+  font-size: 26px; line-height: 1.2; font-weight: 600; color: var(--kd-color-text-public);
+}
+.lui-task-meta {
+  margin-top: 4px; font-size: 11px; color: var(--kd-color-text-tertiary);
+}
+.lui-task-tools {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
+}
+.lui-task-tools button {
+  height: 28px; padding: 0 12px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-base); color: var(--kd-color-text-secondary);
+  font-size: 12px; cursor: pointer;
+}
+.lui-task-tools button:not(.is-ghost):first-child {
+  border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff;
+}
+.lui-task-tools button.is-ghost {
+  background: transparent; color: var(--kd-color-text-tertiary);
+}
+.lui-task-tools button:hover { background: var(--kd-color-state-hover); }
+.lui-task-follow {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 6px 0 12px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-base);
+}
+.lui-task-follow-input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: none;
+  background: transparent; font-size: 13px; color: var(--kd-color-text-primary);
+}
+.lui-task-follow-input::placeholder { color: var(--kd-color-text-tertiary); }
+.lui-task-follow-send {
+  width: 28px; height: 28px; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--kd-color-fill-light); color: var(--kd-color-icon-primary); cursor: pointer;
+}
+.lui-task-follow-send:hover { background: var(--kd-color-state-hover); }
+.lui-task-follow-send svg { display: block; }
+/* 兼容旧类名（防止残留样式） */
+.lui-task-layer { display: none !important; }

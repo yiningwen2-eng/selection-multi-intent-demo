@@ -1137,42 +1137,143 @@
   }
 
   function closeTaskLayer() {
-    if (taskLayerEl) { taskLayerEl.remove(); taskLayerEl = null; }
+    if (taskLayerEl) {
+      if (taskLayerEl === barEl) {
+        taskLayerEl = null;
+        closeBar('task');
+        return;
+      }
+      taskLayerEl.remove();
+      taskLayerEl = null;
+    } else if (barEl && barEl.classList && barEl.classList.contains('lui-bar-task')) {
+      closeBar('task');
+    }
   }
+  /* Demo：按目标语言生成译文行 */
+  function demoTranslateLines(ctx, lang) {
+    var parts = String(ctx && ctx.text || '').split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!parts.length) parts = ['选中内容'];
+    var mapZhEn = {
+      '销售部': 'Sales Dept', '市场部': 'Marketing Dept', '综合部': 'General Affairs Dept',
+      '差旅': 'Travel', '招待': 'Entertainment', '办公': 'Office',
+      '客户拜访': 'Customer visit', '渠道沟通': 'Channel communication', '耗材': 'Supplies',
+      '华东拜访': 'East China visit', '备注': 'Remarks', '部门': 'Department', '金额': 'Amount', '科目': 'Category'
+    };
+    return parts.slice(0, 6).map(function (s) {
+      if (lang === 'zh') return s;
+      return mapZhEn[s] || ('EN: ' + s);
+    });
+  }
+  function demoCalcValue(ctx, kind) {
+    var nums = String(ctx && ctx.text || '').match(/-?\d+(?:\.\d+)?/g) || [];
+    var vals = nums.map(Number).filter(function (n) { return !isNaN(n); });
+    if (!vals.length) vals = [860, 1280, 320, 1460];
+    var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+    if (kind === 'avg') return Math.round(sum / vals.length);
+    return sum;
+  }
+  /* L1/L2：整块任务面板 = 语言/结果/操作 + 底部输入；不再挂独立结果卡，也不再并列推荐 chips */
   function showLayerTask(ctx, item) {
     closeTaskLayer();
     var layer = item.layer || 'L3';
     if (layer === 'L3') return false;
     var isTranslate = layer === 'L2';
-    openBar(ctx, '');
-    var title = isTranslate ? item.title : '计算结果';
-    var body = isTranslate
-      ? '<div class="lui-task-copy"><span>原文</span><b>选中内容</b><span>译文预览</span><b class="is-result">Selected content</b></div>'
-      : '<div class="lui-task-value">¥12,680</div>';
-    taskLayerEl = el('<div class="lui-task-layer ' + (isTranslate ? 'is-translate' : 'is-query') + '">' +
-      '<div class="lui-task-head"><b>' + esc(title) + '</b><button type="button" data-task-close>×</button></div>' +
-      body +
-      '<div class="lui-task-actions">' +
-        '<button type="button" data-task-primary>' + (isTranslate ? '替换选区' : '写入表格') + '</button>' +
-        '<button type="button" data-task-secondary>' + (isTranslate ? '写到旁边' : '复制结果') + '</button>' +
-      '</div></div>');
-    barEl.appendChild(taskLayerEl);
-    taskLayerEl.classList.add('lui-task-inline');
-    taskLayerEl.style.position = 'relative';
-    taskLayerEl.style.left = 'auto';
-    taskLayerEl.style.top = 'auto';
-    taskLayerEl.style.width = 'calc(100% - 48px)';
-    taskLayerEl.style.margin = '8px 12px 0 36px';
-    taskLayerEl.querySelector('[data-task-close]').addEventListener('click', closeTaskLayer);
-    taskLayerEl.querySelector('[data-task-primary]').addEventListener('click', function () {
-      toastLite(isTranslate ? '已替换当前选区（Demo）' : '已写入当前选区下方（Demo）');
+    closeLiteRec(false, true);
+    closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip();
+    if (barEl) closeBar('replace');
+    barCtx = ctx;
+    var taskTitle = item.title || (isTranslate ? '翻译' : '求和');
+    var calcKind = /平均/.test(taskTitle) ? 'avg' : 'sum';
+    var calcVal = demoCalcValue(ctx, calcKind);
+    var lang = /中文/.test(taskTitle) ? 'zh' : 'en';
+    function resultHtml() {
+      if (isTranslate) {
+        return demoTranslateLines(ctx, lang).map(function (line) {
+          return '<div class="lui-task-line">' + esc(line) + '</div>';
+        }).join('');
+      }
+      var label = calcKind === 'avg' ? '平均值' : '合计';
+      return '<div class="lui-task-value">¥' + Number(calcVal).toLocaleString('en-US') + '</div>' +
+        '<div class="lui-task-meta">' + esc(label) + ' · 选区即时计算</div>';
+    }
+    barEl = el(
+      '<div class="lui-bar lui-bar-et-entry lui-bar-task" data-task-layer="' + layer + '">' +
+        '<div class="lui-task-panel">' +
+          '<div class="lui-task-head">' +
+            '<b>' + esc(taskTitle) + '</b>' +
+            '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button>' +
+          '</div>' +
+          (isTranslate
+            ? '<div class="lui-task-langs">' +
+                '<button type="button" class="lui-task-lang" data-src-lang>自动检测</button>' +
+                '<span class="lui-task-arrow">→</span>' +
+                '<button type="button" class="lui-task-lang is-target" data-tgt-lang>' + (lang === 'en' ? 'English' : '中文') + '</button>' +
+              '</div>'
+            : '') +
+          '<div class="lui-task-result" data-task-result>' + resultHtml() + '</div>' +
+          '<div class="lui-task-tools">' +
+            (isTranslate
+              ? '<button type="button" data-task-apply>替换选区</button>' +
+                '<button type="button" data-task-side>写到旁边</button>'
+              : '<button type="button" data-task-apply>写入表格</button>') +
+            '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
+            '<button type="button" class="is-ghost" data-task-regen">' + (isTranslate ? '重新生成' : '重新计算') + '</button>' +
+          '</div>' +
+          '<div class="lui-task-follow">' +
+            '<input class="lui-task-follow-input" type="text" placeholder="继续补充要求…" />' +
+            '<button type="button" class="lui-task-follow-send" data-task-send aria-label="发送">' + icon('paper_plane', 14) + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>');
+    document.body.appendChild(barEl);
+    taskLayerEl = barEl;
+    placeEtBar(ctx);
+    function refreshResult() {
+      var box = barEl.querySelector('[data-task-result]');
+      if (box) box.innerHTML = resultHtml();
+    }
+    barEl.querySelector('[data-task-close]').addEventListener('click', function () { closeTaskLayer(); });
+    var tgt = barEl.querySelector('[data-tgt-lang]');
+    if (tgt) {
+      tgt.addEventListener('click', function () {
+        lang = lang === 'en' ? 'zh' : 'en';
+        tgt.textContent = lang === 'en' ? 'English' : '中文';
+        refreshResult();
+      });
+    }
+    barEl.querySelector('[data-task-copy]').addEventListener('click', function () {
+      var text = isTranslate ? demoTranslateLines(ctx, lang).join('\n') : String(calcVal);
+      try { navigator.clipboard.writeText(text); } catch (e) {}
+      toastLite('已复制');
+    });
+    barEl.querySelector('[data-task-regen]').addEventListener('click', function () {
+      if (!isTranslate) calcVal = demoCalcValue(ctx, calcKind);
+      refreshResult();
+    });
+    var applyBtn = barEl.querySelector('[data-task-apply]');
+    if (applyBtn) applyBtn.addEventListener('click', function () {
+      toastLite(isTranslate ? '已替换选区（Demo）' : '已写入表格（Demo）');
       closeTaskLayer();
     });
-    taskLayerEl.querySelector('[data-task-secondary]').addEventListener('click', function () {
-      toastLite(isTranslate ? '已写入选区右侧（Demo）' : '结果已复制（Demo）');
+    var sideBtn = barEl.querySelector('[data-task-side]');
+    if (sideBtn) sideBtn.addEventListener('click', function () {
+      toastLite('已写到旁边（Demo）');
+      closeTaskLayer();
+    });
+    barEl.querySelector('[data-task-send]').addEventListener('click', function () {
+      var v = (barEl.querySelector('.lui-task-follow-input').value || '').trim();
+      if (!v) return;
+      submit(ctx, (item.prompt || taskTitle) + '。补充：' + v);
+    });
+    barEl.querySelector('.lui-task-follow-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        barEl.querySelector('[data-task-send]').click();
+      }
     });
     return true;
   }
+
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     var action = item.action || '';
@@ -2782,6 +2883,7 @@
       keepSelRef = null;
     }
     if (caretEl) { caretEl.remove(); caretEl = null; }
+    if (taskLayerEl === barEl) taskLayerEl = null;
     if (barEl) { barEl.remove(); barEl = null; }
     barCtx = null;
     if (hadEtBar && (reason === 'escape' || reason === 'blur') && storedOn(ET_ENTRY_SETTING)) {
