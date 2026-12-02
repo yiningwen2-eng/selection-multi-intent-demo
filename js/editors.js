@@ -718,12 +718,49 @@
     }
 
     /* 拖拽框选：document 级 mousemove/mouseup（mousedown 时挂上、松手自卸）。
-       拖出网格区时按坐标钳制到边缘格（不做自动滚动）；画布若中途重建则自清理 */
+       禁止用 A1 固定宽高推列号（宽表列宽不均时会偏到旁列）；优先命中指针下单元格。 */
     function startDrag() {
+      function colAtX(x) {
+        var lo = 0, hi = ET_COLS - 1;
+        var left0 = tdAt(1, 0).getBoundingClientRect().left;
+        var rightN = tdAt(1, ET_COLS - 1).getBoundingClientRect().right;
+        if (x <= left0) return 0;
+        if (x >= rightN) return ET_COLS - 1;
+        while (lo < hi) {
+          var mid = (lo + hi) >> 1;
+          var rect = tdAt(1, mid).getBoundingClientRect();
+          if (x < rect.left) hi = mid - 1;
+          else if (x >= rect.right) lo = mid + 1;
+          else return mid;
+        }
+        return clampC(lo);
+      }
+      function rowAtY(y) {
+        var lo = 1, hi = ET_ROWS;
+        var top1 = tdAt(1, 0).getBoundingClientRect().top;
+        var bottomN = tdAt(ET_ROWS, 0).getBoundingClientRect().bottom;
+        if (y <= top1) return 1;
+        if (y >= bottomN) return ET_ROWS;
+        while (lo < hi) {
+          var mid = (lo + hi) >> 1;
+          var rect = tdAt(mid, 0).getBoundingClientRect();
+          if (y < rect.top) hi = mid - 1;
+          else if (y >= rect.bottom) lo = mid + 1;
+          else return mid;
+        }
+        return clampR(lo);
+      }
       function cellFromPoint(x, y) {
-        var first = tdAt(1, 0).getBoundingClientRect(); // 固定行高列宽，以 A1 为原点换算
-        return { r: clampR(Math.floor((y - first.top) / first.height) + 1),
-                 c: clampC(Math.floor((x - first.left) / first.width)) };
+        var el = document.elementFromPoint(x, y);
+        var td = el && el.closest && el.closest('td[data-c]');
+        if (td && wrap.contains(td)) {
+          return { r: clampR(+td.getAttribute('data-r')), c: clampC(+td.getAttribute('data-c')) };
+        }
+        var th = el && el.closest && el.closest('th[data-c]');
+        if (th && wrap.contains(th)) {
+          return { r: m.sel.r, c: clampC(+th.getAttribute('data-c')) };
+        }
+        return { r: rowAtY(y), c: colAtX(x) };
       }
       function onMove(e) {
         if (!wrap.isConnected) { onUp(); return; }
