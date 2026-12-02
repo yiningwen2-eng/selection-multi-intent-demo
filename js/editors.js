@@ -783,7 +783,11 @@
       function onUp() {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup', onUp);
+        /* 先清旧入口（onEtSelectionChanged），再出新区选入口。
+           注意：document 上还有 bindEt 的 onEtMouseUp→onTblRangeSel；
+           若它先跑，这里 notify 会清掉，必须再调一次 onTblRangeSel，否则图标全无。 */
         notifySelectionChanged();
+        if (window.LUI && LUI.onTblRangeSel) LUI.onTblRangeSel(tab);
       }
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup', onUp);
@@ -798,11 +802,12 @@
         var r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
         if (e.shiftKey) setRange(r, c); // Shift+点击：锚点不动，扩选区
         else {
-          /* 拖选开始：先落锚点但不急着出 LUI，松手/单击后再通知 */
+          /* 拖选开始：落锚点并清旧入口；拖选中 silent，松手后再出推荐 */
           m.sel = { r: clampR(r), c: clampC(c) };
           m.selRange = null;
           m.chartSelected = false;
           paintSel();
+          notifySelectionChanged();
           startDrag(m.sel.r, m.sel.c);
         }
       } else if (e.target.closest('td.row-head')) {
