@@ -158,6 +158,7 @@
      - S1/S2：同一角点，面板右缘与 icon 右缘对齐，向左铺开、向下展开 */
   var hoverTipEl = null, settingsEl = null;    // 表格入口 hovertip / WPS AI 设置 mock
   var hoverTimer = null;
+  var taskLayerEl = null;                       // L1 问数 / L2 翻译轻浮层
   var barCtx = null;
   var caretEl = null;                          // 光标态唤起时的闪烁光标标记（告诉用户从哪唤起）
   var panelEl = null, decisionEl = null;       // 挂 .editor-main 内
@@ -233,29 +234,34 @@
 
   /* 规则层标准意图库：id 不随展示文案变化；intent 用于 4 条推荐去重。 */
   var RULE_CMDS = {
-    sum: { title: '求和', intent: 'ask_calc', prompt: '对选中区域求和，并给出合计结果' },
-    sum_view: { title: '仅告知合计', intent: 'ask_view', prompt: '求和，仅告知结果，不要改表' },
-    analyze: { title: '汇总分析', intent: 'ask_calc', prompt: '分析这部分数据，按分类汇总数量/金额，并计算合计和占比' },
-    fill_down: { title: '向下填充', intent: 'fill_cells', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
-    fill_blank: { title: '填充空白', intent: 'fill_cells', prompt: '为选中区域空白处填入合理值（同上/0/序号），先列出将填充的示例' },
-    translate: { title: '翻译', intent: 'edit_text', prompt: '将选中部分翻译成英文；若已是英文则译成中文，专有名词保持原样' },
-    polish: { title: '完善文案', intent: 'edit_text', prompt: '根据现有内容完善选中文案，保持原意，写回选区' },
+    sum: { title: '求和', layer: 'L1', intent: 'ask_calc', prompt: '对选中区域求和' },
+    avg: { title: '平均值', layer: 'L1', intent: 'ask_calc_avg', prompt: '对选中区域求平均值' },
+    total: { title: '合计', layer: 'L1', intent: 'ask_view', prompt: '对选中区域求合计' },
+    sum_view: { title: '仅告知合计', layer: 'L1', intent: 'ask_view', prompt: '求和，仅告知结果，不要改表' },
+    analyze: { title: '汇总分析', layer: 'L3', intent: 'ask_analyze', prompt: '分析这部分数据，按分类汇总并计算合计和占比' },
+    fill_down: { title: '向下填充', layer: 'L3', intent: 'fill_cells', prompt: '按上方规律向下填充选中空白单元格' },
+    fill_seq: { title: '填充序号', layer: 'L3', intent: 'fill_cells_seq', prompt: '在选中区域填充序号' },
+    fill_blank: { title: '填充空白', layer: 'L3', intent: 'fill_cells_blank', prompt: '为选中区域空白处填入合理值，先列出将填充的示例' },
+    translate: { title: '翻译', layer: 'L2', intent: 'edit_text_translate', prompt: '将选中部分翻译成英文；若已是英文则译成中文' },
+    translate_zh: { title: '译成中文', layer: 'L2', intent: 'edit_text_translate_zh', prompt: '将选中部分翻译成中文' },
+    translate_en: { title: '译成英文', layer: 'L2', intent: 'edit_text_translate_en', prompt: '将选中部分翻译成英文' },
+    polish: { title: '完善文案', layer: 'L3', intent: 'edit_text_polish', prompt: '根据现有内容完善选中文案，保持原意，写回选区' },
     merge: { title: '合并单元格', intent: 'edit_struct', prompt: '合并选中单元格并居中，保留左上角文本；有冲突先提示' },
     center_span: { title: '跨列居中', intent: 'edit_struct', prompt: '对选中区域做跨列居中，不改动文本内容' },
-    mark_red: { title: '条件标红', intent: 'edit_style', prompt: '将选中区域中符合条件的数值字体标为红色（如大于阈值/前10%）' },
+    mark_red: { title: '条件标色', layer: 'L3', intent: 'edit_style_mark', prompt: '将选中区域中符合条件的数值标为红色（可先按大于阈值）' },
     beautify: { title: '美化表格', intent: 'edit_style', prompt: '美化选中区域：同类内容的字体、颜色、边框、对齐保持一致，不改数据' },
     unhide: { title: '取消隐藏', intent: 'edit_style', prompt: '取消选中范围内被隐藏的行或列' },
     row_height: { title: '调节行距', intent: 'edit_style', prompt: '根据字数调节选中区域行高，使内容完整可见' },
     tidy: { title: '整理数据', intent: 'tidy', prompt: '帮我整理选中的数据：对齐、去重、清理空白，并标出异常' },
-    sort: { title: '排序', intent: 'tidy', prompt: '按选中关键列排序；相同值视为同一名次时可并列' },
-    batch: { title: '批量修改', intent: 'tidy', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
-    to_num: { title: '转为数字', intent: 'edit_value', prompt: '把选中单元格中的文本数字统一转为可计算数字，保留显示口径' },
-    extract: { title: '提取信息', intent: 'edit_text', prompt: '从选中文本提取日期/金额/关键字段，整理成列' },
-    dedupe: { title: '去重', intent: 'tidy', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
-    split: { title: '拆分列', intent: 'edit_struct', prompt: '把选中列按常见分隔符拆成多列，并生成新表头' },
-    fill_form: { title: '填表明细', intent: 'build_fill', prompt: '按表头向下填写合理示例明细行，保持口径一致' },
-    clone: { title: '做同款', intent: 'build_table', prompt: '按选中表头与结构，在下方或新表生成同款表格' },
-    template: { title: '套模板', intent: 'build_table', prompt: '按选中区域套成可用表模板（保留表头语义）' },
+    sort: { title: '排序', layer: 'L3', intent: 'tidy_sort', prompt: '按选中关键列排序' },
+    batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
+    to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格中的文本数字转为可计算数字，保留显示口径' },
+    extract: { title: '提取文字', layer: 'L3', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
+    split: { title: '分列', layer: 'L3', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
+    dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
+    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下填写合理示例明细' },
+    clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选中表头与结构生成同款表' },
+    template: { title: '套模板', layer: 'L3', intent: 'build_table_template', prompt: '按选中区域套成可用表模板' },
     explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话解释选中公式在算什么，并指出依赖单元格' },
     check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域公式错误与不一致引用，列出问题' }
   };
@@ -271,6 +277,7 @@
       prompt: s.prompt,
       contentType: s.contentType,
       intent: s.intent || id,
+      layer: s.layer || 'L3',
       action: 'fill_prompt'
     };
   }
@@ -322,7 +329,7 @@
         ids = ['translate', 'extract', 'dedupe', 'split']; break;
       case 'whole_row':
       case 'single_row':
-        ids = ['merge', 'center_span', 'beautify', 'tidy']; break;
+        ids = ['tidy', 'sort', 'beautify', 'unhide']; break;
       case 'multi_row':
         ids = ['tidy', 'sort', 'unhide', 'beautify']; break;
       case 'formula_block':
@@ -483,6 +490,9 @@
         label: title,
         prompt: c.prompt || title,
         contentType: c.contentType || 'instruction',
+        layer: c.layer || 'L3',
+        id: c.id,
+        intent: c.intent,
         action: 'fill_prompt',
         desc: c.prompt || title,
         subs: null
@@ -1100,10 +1110,42 @@
     }
   }
 
+  function closeTaskLayer() {
+    if (taskLayerEl) { taskLayerEl.remove(); taskLayerEl = null; }
+  }
+  function showLayerTask(ctx, item) {
+    closeTaskLayer();
+    var layer = item.layer || 'L3';
+    if (layer === 'L3') return false;
+    var isTranslate = layer === 'L2';
+    var title = isTranslate ? item.title : '计算结果';
+    var body = isTranslate
+      ? '<div class="lui-task-copy"><span>原文</span><b>选中内容</b><span>译文预览</span><b class="is-result">Selected content</b></div>'
+      : '<div class="lui-task-value">¥12,680</div><div class="lui-task-copy">基于当前选区计算，暂不修改表格</div>';
+    taskLayerEl = el('<div class="lui-task-layer ' + (isTranslate ? 'is-translate' : 'is-query') + '">' +
+      '<div class="lui-task-head"><b>' + esc(title) + '</b><button type="button" data-task-close>×</button></div>' +
+      body +
+      '<div class="lui-task-actions">' +
+        '<button type="button" data-task-primary>' + (isTranslate ? '替换选区' : '写入表格') + '</button>' +
+        '<button type="button" data-task-secondary>' + (isTranslate ? '写到旁边' : '复制结果') + '</button>' +
+      '</div></div>');
+    document.body.appendChild(taskLayerEl);
+    placeFixed(taskLayerEl, ctx.rect, false);
+    taskLayerEl.querySelector('[data-task-close]').addEventListener('click', closeTaskLayer);
+    taskLayerEl.querySelector('[data-task-primary]').addEventListener('click', function () {
+      toastLite(isTranslate ? '已替换当前选区（Demo）' : '已写入当前选区下方（Demo）');
+      closeTaskLayer();
+    });
+    taskLayerEl.querySelector('[data-task-secondary]').addEventListener('click', function () {
+      toastLite(isTranslate ? '已写入选区右侧（Demo）' : '结果已复制（Demo）');
+    });
+    return true;
+  }
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     var action = item.action || '';
     var text = item.prompt || item.label || item.title || '';
+    if (showLayerTask(ctx, item)) return;
     /* 短指令 / 填入输入框：点后展开完整态并把具体内容写入输入框 */
     if (action === 'fill_prompt' || fromLite) {
       openBar(ctx, text);
@@ -2232,6 +2274,7 @@
       });
       chipEl.addEventListener('click', function () {
         var chip = chips[+chipEl.getAttribute('data-i')];
+        if (showLayerTask(ctx, chip)) return;
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
         previewActive = false;
@@ -2727,7 +2770,7 @@
     if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 8);
     elm.style.left = left + 'px'; elm.style.top = top + 'px';
   }
-  function closeFloats(reason) { closeChipPromptTip(); closeCmdManage(); closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
+  function closeFloats(reason) { closeChipPromptTip(); closeTaskLayer(); closeCmdManage(); closeMenu(); closeObjMenu(); closeTblBtn(); closeBar(reason); }
   function closePanel() { if (panelEl) { panelEl.remove(); panelEl = null; } }
   function closeDecision() { if (decisionEl) { decisionEl.remove(); decisionEl = null; } }
 })();
