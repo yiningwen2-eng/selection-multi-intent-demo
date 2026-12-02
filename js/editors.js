@@ -1825,26 +1825,43 @@
         if (root) for (r = rg.r1; r <= rg.r2; r++) for (c = rg.c1; c <= rg.c2; c++) etPaintCell(tab, root, r, c);
         return Promise.resolve(true);
       },
-      /* { type:'et.calcRange', range:{r1,c1,r2,c2}, op:'sum'|'avg' } — 求选区数值和/均值，
-         写入选区下方最近空单元格（只有写入格记高亮，可追溯） */
+      /* { type:'et.calcRange', range, op?, place:'below'|'right', value? }
+         有 value 则直接写回；否则按 op 计算。默认写到选区下方最近空格；place=right 写右侧。不覆盖选区本身。 */
       calcRange: function (tab, a) {
         var m = tab.doc;
         var rg = a.range;
         if (!rg) return Promise.resolve(false);
-        var sum = 0, n = 0;
-        for (var r = rg.r1; r <= rg.r2; r++) {
-          for (var c = rg.c1; c <= rg.c2; c++) {
-            var v = parseFloat(m.cells[etAddr(r, c)]);
-            if (!isNaN(v)) { sum += v; n++; }
+        var val = a.value;
+        if (val == null || val === '') {
+          var sum = 0, n = 0, mx = -Infinity, mn = Infinity;
+          for (var r = rg.r1; r <= rg.r2; r++) {
+            for (var c = rg.c1; c <= rg.c2; c++) {
+              var v = parseFloat(m.cells[etAddr(r, c)]);
+              if (!isNaN(v)) {
+                sum += v; n++;
+                if (v > mx) mx = v;
+                if (v < mn) mn = v;
+              }
+            }
           }
+          if (!n) return Promise.resolve(false);
+          if (a.op === 'avg') val = Math.round(sum / n * 100) / 100;
+          else if (a.op === 'count') val = n;
+          else if (a.op === 'max') val = mx;
+          else if (a.op === 'min') val = mn;
+          else val = Math.round(sum * 100) / 100;
         }
-        if (!n) return Promise.resolve(false);
-        var val = a.op === 'avg' ? Math.round(sum / n * 100) / 100 : Math.round(sum * 100) / 100;
         etEnsurePending(m);
-        // 选区下方最近空格（同列往下找）
-        var wr = rg.r2 + 1, wc = rg.c1;
-        while (wr <= ET_ROWS && m.cells[etAddr(wr, wc)] != null) wr++;
-        if (wr > ET_ROWS) return Promise.resolve(false);
+        var wr, wc;
+        if (a.place === 'right') {
+          wr = rg.r1; wc = rg.c2 + 1;
+          while (wc < ET_COLS && m.cells[etAddr(wr, wc)] != null && m.cells[etAddr(wr, wc)] !== '') wc++;
+          if (wc >= ET_COLS) return Promise.resolve(false);
+        } else {
+          wr = rg.r2 + 1; wc = rg.c1;
+          while (wr <= ET_ROWS && m.cells[etAddr(wr, wc)] != null && m.cells[etAddr(wr, wc)] !== '') wr++;
+          if (wr > ET_ROWS) return Promise.resolve(false);
+        }
         m.cells[etAddr(wr, wc)] = String(val);
         m.pendingAi.cellRanges.push({ r1: wr, c1: wc, r2: wr, c2: wc });
         var root = liveRoot(tab);

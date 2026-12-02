@@ -1043,5 +1043,26 @@ button.lui-lite-expand:hover,
 }
 .lui-task-follow-send:hover { background: var(--kd-color-state-hover); }
 .lui-task-follow-send svg { display: block; }
+
+.lui-task-head-modes { gap: 8px; }
+.lui-task-modes {
+  display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0;
+}
+.lui-task-mode {
+  height: 26px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--kd-color-text-secondary);
+  font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.lui-task-mode.is-on {
+  background: #f1f6ff; color: var(--kd-color-text-public);
+}
+.lui-task-mode:hover { background: var(--kd-color-state-hover); }
+.lui-task-tools button[data-task-below],
+.lui-task-tools button[data-task-right]:not(.is-ghost) {
+  border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff;
+}
+.lui-task-tools button[data-task-right] {
+  border-color: var(--kd-color-line-light); color: var(--kd-color-text-secondary); background: var(--kd-color-fill-base);
+}
 /* 兼容旧类名（防止残留样式） */
 .lui-task-layer { display: none !important; }

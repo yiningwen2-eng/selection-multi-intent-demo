@@ -1173,9 +1173,25 @@
     if (!vals.length) vals = [860, 1280, 320, 1460];
     var sum = vals.reduce(function (a, b) { return a + b; }, 0);
     if (kind === 'avg') return Math.round(sum / vals.length);
+    if (kind === 'count') return vals.length;
+    if (kind === 'max') return Math.max.apply(null, vals);
+    if (kind === 'min') return Math.min.apply(null, vals);
     return sum;
   }
-  /* L1/L2：整块任务面板 = 语言/结果/操作 + 底部输入；不再挂独立结果卡，也不再并列推荐 chips */
+  function formatCalcDisplay(kind, val) {
+    if (kind === 'count') return String(val);
+    return '¥' + Number(val).toLocaleString('en-US');
+  }
+  function writeCalcBeside(ctx, value, place) {
+    if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
+    return EditorAPI.apply(cur.tab.id, {
+      type: 'et.calcRange',
+      range: ctx.range,
+      place: place || 'below',
+      value: value
+    }, ctx);
+  }
+  /* L1/L2：整块任务面板。计算：同族模式切换 + 明确落点写回；翻译：语言 + 替换/旁边。不做跨能力 Tab。 */
   function showLayerTask(ctx, item) {
     closeTaskLayer();
     var layer = item.layer || 'L3';
@@ -1185,8 +1201,13 @@
     closeMenu(); closeTblBtn(); closeHoverTip(); closeChipPromptTip();
     if (barEl) closeBar('replace');
     barCtx = ctx;
+    var CALC_MODES = [
+      { id: 'sum', title: '求和' },
+      { id: 'avg', title: '平均值' },
+      { id: 'count', title: '计数' }
+    ];
     var taskTitle = item.title || (isTranslate ? '翻译' : '求和');
-    var calcKind = /平均/.test(taskTitle) ? 'avg' : 'sum';
+    var calcKind = /平均/.test(taskTitle) ? 'avg' : (/计数|个数/.test(taskTitle) ? 'count' : 'sum');
     var calcVal = demoCalcValue(ctx, calcKind);
     var lang = /中文/.test(taskTitle) ? 'zh' : 'en';
     function resultHtml() {
@@ -1195,17 +1216,32 @@
           return '<div class="lui-task-line">' + esc(line) + '</div>';
         }).join('');
       }
-      var label = calcKind === 'avg' ? '平均值' : '合计';
-      return '<div class="lui-task-value">¥' + Number(calcVal).toLocaleString('en-US') + '</div>' +
-        '<div class="lui-task-meta">' + esc(label) + ' · 选区即时计算</div>';
+      return '<div class="lui-task-value">' + esc(formatCalcDisplay(calcKind, calcVal)) + '</div>';
     }
+    var headHtml = isTranslate
+      ? '<div class="lui-task-head"><b>' + esc(taskTitle) + '</b>' +
+          '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button></div>'
+      : '<div class="lui-task-head lui-task-head-modes">' +
+          '<div class="lui-task-modes" role="tablist">' +
+            CALC_MODES.map(function (m) {
+              return '<button type="button" class="lui-task-mode' + (m.id === calcKind ? ' is-on' : '') +
+                '" data-calc-mode="' + m.id + '" role="tab">' + esc(m.title) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button>' +
+        '</div>';
+    var toolsHtml = isTranslate
+      ? '<button type="button" data-task-apply>替换选区</button>' +
+        '<button type="button" data-task-side>写到旁边</button>' +
+        '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
+        '<button type="button" class="is-ghost" data-task-regen>重新生成</button>'
+      : '<button type="button" data-task-below>写到下方</button>' +
+        '<button type="button" data-task-right>写到右侧</button>' +
+        '<button type="button" class="is-ghost" data-task-copy>复制</button>';
     barEl = el(
       '<div class="lui-bar lui-bar-et-entry lui-bar-task" data-task-layer="' + layer + '">' +
         '<div class="lui-task-panel">' +
-          '<div class="lui-task-head">' +
-            '<b>' + esc(taskTitle) + '</b>' +
-            '<button type="button" class="lui-task-close" data-task-close aria-label="关闭">×</button>' +
-          '</div>' +
+          headHtml +
           (isTranslate
             ? '<div class="lui-task-langs">' +
                 '<button type="button" class="lui-task-lang" data-src-lang>自动检测</button>' +
@@ -1214,14 +1250,7 @@
               '</div>'
             : '') +
           '<div class="lui-task-result" data-task-result>' + resultHtml() + '</div>' +
-          '<div class="lui-task-tools">' +
-            (isTranslate
-              ? '<button type="button" data-task-apply>替换选区</button>' +
-                '<button type="button" data-task-side>写到旁边</button>'
-              : '<button type="button" data-task-apply>写入表格</button>') +
-            '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
-            '<button type="button" class="is-ghost" data-task-regen">' + (isTranslate ? '重新生成' : '重新计算') + '</button>' +
-          '</div>' +
+          '<div class="lui-task-tools">' + toolsHtml + '</div>' +
           '<div class="lui-task-follow">' +
             '<input class="lui-task-follow-input" type="text" placeholder="继续补充要求…" />' +
             '<button type="button" class="lui-task-follow-send" data-task-send aria-label="发送">' + icon('paper_plane', 14) + '</button>' +
@@ -1236,6 +1265,16 @@
       if (box) box.innerHTML = resultHtml();
     }
     barEl.querySelector('[data-task-close]').addEventListener('click', function () { closeTaskLayer(); });
+    Array.prototype.forEach.call(barEl.querySelectorAll('[data-calc-mode]'), function (btn) {
+      btn.addEventListener('click', function () {
+        calcKind = btn.getAttribute('data-calc-mode');
+        calcVal = demoCalcValue(ctx, calcKind);
+        Array.prototype.forEach.call(barEl.querySelectorAll('[data-calc-mode]'), function (x) {
+          x.classList.toggle('is-on', x === btn);
+        });
+        refreshResult();
+      });
+    });
     var tgt = barEl.querySelector('[data-tgt-lang]');
     if (tgt) {
       tgt.addEventListener('click', function () {
@@ -1249,13 +1288,11 @@
       try { navigator.clipboard.writeText(text); } catch (e) {}
       toastLite('已复制');
     });
-    barEl.querySelector('[data-task-regen]').addEventListener('click', function () {
-      if (!isTranslate) calcVal = demoCalcValue(ctx, calcKind);
-      refreshResult();
-    });
+    var regen = barEl.querySelector('[data-task-regen]');
+    if (regen) regen.addEventListener('click', function () { refreshResult(); });
     var applyBtn = barEl.querySelector('[data-task-apply]');
     if (applyBtn) applyBtn.addEventListener('click', function () {
-      toastLite(isTranslate ? '已替换选区（Demo）' : '已写入表格（Demo）');
+      toastLite('已替换选区（Demo）');
       closeTaskLayer();
     });
     var sideBtn = barEl.querySelector('[data-task-side]');
@@ -1263,10 +1300,21 @@
       toastLite('已写到旁边（Demo）');
       closeTaskLayer();
     });
+    function onWrite(place, label) {
+      writeCalcBeside(ctx, calcVal, place).then(function (ok) {
+        toastLite(ok === false ? (label + '失败') : label);
+        closeTaskLayer();
+      });
+    }
+    var belowBtn = barEl.querySelector('[data-task-below]');
+    if (belowBtn) belowBtn.addEventListener('click', function () { onWrite('below', '已写到选区下方'); });
+    var rightBtn = barEl.querySelector('[data-task-right]');
+    if (rightBtn) rightBtn.addEventListener('click', function () { onWrite('right', '已写到选区右侧'); });
     barEl.querySelector('[data-task-send]').addEventListener('click', function () {
       var v = (barEl.querySelector('.lui-task-follow-input').value || '').trim();
       if (!v) return;
-      submit(ctx, (item.prompt || taskTitle) + '。补充：' + v);
+      var modeTitle = CALC_MODES.filter(function (m) { return m.id === calcKind; })[0];
+      submit(ctx, (item.prompt || (modeTitle && modeTitle.title) || taskTitle) + '。补充：' + v);
     });
     barEl.querySelector('.lui-task-follow-input').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) {
