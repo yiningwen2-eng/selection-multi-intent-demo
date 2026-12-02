@@ -205,10 +205,8 @@
     create: { title: '新建表格', contentType: 'create_table', prompt: '在选区锚点起新建一张表' },
     clone: { title: '做同款', contentType: 'create_table', prompt: '按选区结构生成同款表' },
     chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选区生成图表。' },
-    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下生成明细行' },
+    fill: { title: '填表明细', contentType: 'fill', prompt: '按表头向下生成明细行，写在表头下方，表头保持不变。' },
     fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有规律向下填充选中空白单元格，保持格式一致' },
-    /* template 已废弃：无预置模板库，禁止推荐「套模板」 */
-    template: { title: '套模板', contentType: 'template', prompt: '按选区结构生成可用表' },
     rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '优化选中表头命名：更短、可排序、便于筛选；保持原列含义不变' },
     freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，滚动时表头始终可见' },
     header_style: { title: '强调表头', contentType: 'style', prompt: '给选中表头加粗、底色区分，并统一对齐，不改下方数据' },
@@ -261,12 +259,10 @@
     extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
     split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
-    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下生成明细行' },
+    fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下生成明细行，写在表头下方，表头保持不变。' },
     create: { title: '新建表格', layer: 'L3', intent: 'build_table_create', prompt: '在选区锚点起新建一张表' },
     clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选区结构生成同款表' },
     chart: { title: '生成图表', layer: 'L3', intent: 'build_chart', prompt: '根据选区生成图表' },
-    /* 废弃：无预置模板库，不得进入默认四条 */
-    template: { title: '套模板', layer: 'L3', intent: 'build_table_template', prompt: '按选区结构生成可用表' },
     explain_fx: { title: '解释公式', intent: 'formula', prompt: '用白话解释选中公式在算什么，并指出依赖单元格' },
     check_fx: { title: '查公式错', intent: 'formula', prompt: '检查选中区域公式错误与不一致引用，列出问题' }
   };
@@ -285,7 +281,8 @@
     if (id === 'clone') {
       return '按选区 ' + range + ' 的结构，在 ' + anchor + ' 起生成一张同款表。';
     }
-    if (id === 'fill_form') {
+    if (id === 'fill_form' || id === 'fill') {
+      /* 整体按表头生成明细，不是对已有内容格做定向填空 */
       return '按表头「' + (headers.length ? headers.join('、') : '（表头）') + '」向下生成明细行，写在表头下方，表头保持不变。';
     }
     if (id === 'chart') {
@@ -373,13 +370,17 @@
       ids.forEach(function (id) {
         if (!id || seen[id]) return;
         /* 展示前提：缺材料不出 */
+        if (id === 'template' || id === 'fill') return; /* fill 统一走 fill_form；禁止套模板 */
         if (id === 'fill_form' && headers.length < 1) return;
         if (id === 'clone' && !(ctx.hasStructure || headers.length >= 1)) return;
         if (id === 'chart' && !ctx.hasPlottableData) return;
-        if (id === 'template') return;
         seen[id] = true;
         uniq.push(id);
       });
+      /* 纯空白：禁止填表明细（没有表头材料） */
+      if (shape === 'empty_block') {
+        uniq = uniq.filter(function (id) { return id !== 'fill_form' && id !== 'fill'; });
+      }
       ['beautify', 'tidy'].forEach(function (pad) {
         if (uniq.length >= 4) return;
         if (!seen[pad]) { seen[pad] = true; uniq.push(pad); }
@@ -430,8 +431,10 @@
           ids = ['sum', 'tidy', 'beautify', 'sort']; break;
       }
     }
-    /* 密实明细：强制剔除建表类 */
-    ids = ids.filter(function (id) { return !BUILD_CMD_IDS[id] && id !== 'template'; });
+    /* 密实明细：强制剔除建表类 / 套模板 */
+    ids = ids.filter(function (id) {
+      return !BUILD_CMD_IDS[id] && id !== 'template' && id !== 'fill';
+    });
     if (emptyish && shape !== 'header_with_body' &&
         ids.indexOf('fill_down') < 0 && !ctx.canExtract && !ctx.canSplit) {
       ids.splice(1, 0, 'fill_down');
@@ -588,14 +591,34 @@
   }
   function filterLegacyStructureRecs(pool, ctx) {
     if (!pool) return [];
+    var headers = (ctx && ctx.headerCells) || [];
+    var shape = ctx && ctx.shape;
     var allowStructure = !!(ctx && (ctx.shape === 'whole_row' || ctx.shape === 'single_row') &&
       ctx.selectionType === 'row' && ctx.sizeBucket === '2_10');
-    if (allowStructure) return pool;
     return pool.filter(function (x) {
       var id = x && x.id;
-      var title = x && (x.title || x.label);
+      var title = (x && (x.title || x.label)) || '';
+      var prompt = (x && x.prompt) || '';
+      /* 硬拦截：套模板已废弃，任何残留池都不展示 */
+      if (id === 'template' || title === '套模板' || /套模板|套成可用表|可编辑表/.test(title + prompt)) return false;
+      /* 填表明细 = 按表头整体向下生成明细；无表头 / 纯空白不出 */
+      if (id === 'fill_form' || id === 'fill' || title === '填表明细') {
+        if (shape === 'empty_block' || headers.length < 1) return false;
+      }
+      if (allowStructure) return true;
       return id !== 'merge' && id !== 'merge_cells' && id !== 'center_span' &&
         title !== '合并单元格' && title !== '跨列居中';
+    }).map(function (x) {
+      /* 旧 fill 条目归一到 fill_form，并刷新置入文案 */
+      if (!x) return x;
+      if (x.id === 'fill' || ((x.title || x.label) === '填表明细' && x.id !== 'fill_form')) {
+        return shortCmd('fill_form', ctx) || x;
+      }
+      if (BUILD_CMD_IDS[x.id] || x.id === 'beautify' || x.id === 'tidy') {
+        var refreshed = shortCmd(x.id, ctx);
+        return refreshed || x;
+      }
+      return x;
     });
   }
   /* 规则验收入口：不改现有 UI，供 Demo 控制台/场景面板读取 4 条结果。 */
@@ -634,13 +657,13 @@
           layer: c.layer || 'L3',
           id: c.id,
           intent: c.intent,
-          action: 'fill_prompt',
+          action: c.action || (BUILD_CMD_IDS[c.id] ? 'open_build_sidebar' : 'fill_prompt'),
           desc: c.prompt || '',
           subs: null
         };
       });
     }
-    return recPoolForContext(ctx).full;
+    return filterLegacyStructureRecs(recPoolForContext(ctx).full || [], ctx);
   }
 
   function placeholderFor(ctx) {
