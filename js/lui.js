@@ -1315,7 +1315,7 @@
       closeBar('task');
     }
   }
-  /* 统一 [英文, 中文]；缺词会导致原文回显 */
+  /* 双向译文表：每项两侧自动识别中/英，不依赖写入顺序；覆盖台账英文摘要+状态/科目等 */
   var TRANSLATE_PAIRS = [
     ['Customer visit in East China', '华东客户拜访'],
     ['Channel dinner with partner', '渠道伙伴晚宴'],
@@ -1326,7 +1326,7 @@
     ['Internal training workshop', '内部培训工作坊'],
     ['Follow-up customer visit', '客户回访'],
     ['Appreciation dinner', '答谢宴'],
-    ['Printer cartridge refill', '打印机硒鼓更换'],
+    ['Printer cartridge refill', '打印机硒鼓补充'],
     ['Joint visit with channel', '渠道联合拜访'],
     ['Local transportation', '市内交通'],
     ['Afternoon tea with prospect', '潜客下午茶'],
@@ -1343,6 +1343,7 @@
     ['HR Dept', '人资部'], ['Finance Dept', '财务部'],
     ['Travel', '差旅'], ['Entertainment', '招待'], ['Office', '办公'], ['Training', '培训'], ['Transport', '交通'],
     ['Reimbursed', '已报销'], ['Awaiting invoice', '待发票'], ['In approval', '审批中'], ['Draft', '草稿'],
+    ['Received in stock', '已入库'],
     ['Beijing', '北京'], ['Shanghai', '上海'], ['Shenzhen', '深圳'], ['Guangzhou', '广州'], ['Hangzhou', '杭州'], ['Chengdu', '成都']
   ];
   function looksEnglish(text) {
@@ -1351,31 +1352,37 @@
     var zh = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
     return en > zh;
   }
-  /* 按目标语向取对立侧；先整句精确命中，再按长词替换 */
+  function pairEnZh(pair) {
+    var a = String(pair[0] || '');
+    var b = String(pair[1] || '');
+    var aZh = /[\u4e00-\u9fa5]/.test(a);
+    var bZh = /[\u4e00-\u9fa5]/.test(b);
+    if (aZh && !bZh) return { zh: a, en: b };
+    if (!aZh && bZh) return { en: a, zh: b };
+    return { en: a, zh: b };
+  }
   function translateOne(text, toLang) {
     var s = String(text || '').trim();
     if (!s) return s;
-    var i, pair, en, zh, from, to;
+    var i, sides, from, to, fromLen;
+    /* 整句精确匹配 */
     for (i = 0; i < TRANSLATE_PAIRS.length; i++) {
-      pair = TRANSLATE_PAIRS[i];
-      en = pair[0];
-      zh = pair[1];
-      if (toLang === 'zh') {
-        if (s === en) return zh;
-      } else {
-        if (s === zh) return en;
-      }
+      sides = pairEnZh(TRANSLATE_PAIRS[i]);
+      from = toLang === 'zh' ? sides.en : sides.zh;
+      to = toLang === 'zh' ? sides.zh : sides.en;
+      if (from && s === from) return to;
+      if (to && s === to) return s;
     }
+    /* 子串替换：按源侧长度降序，避免短词截断长句 */
     var out = s;
-    var pairs = TRANSLATE_PAIRS.slice().sort(function (a, b) {
-      var la = toLang === 'zh' ? a[0].length : a[1].length;
-      var lb = toLang === 'zh' ? b[0].length : b[1].length;
-      return lb - la;
+    var ordered = TRANSLATE_PAIRS.slice().map(pairEnZh).sort(function (a, b) {
+      fromLen = toLang === 'zh' ? a.en.length : a.zh.length;
+      return (toLang === 'zh' ? b.en.length : b.zh.length) - fromLen;
     });
-    for (i = 0; i < pairs.length; i++) {
-      pair = pairs[i];
-      from = toLang === 'zh' ? pair[0] : pair[1];
-      to = toLang === 'zh' ? pair[1] : pair[0];
+    for (i = 0; i < ordered.length; i++) {
+      sides = ordered[i];
+      from = toLang === 'zh' ? sides.en : sides.zh;
+      to = toLang === 'zh' ? sides.zh : sides.en;
       if (from && out.indexOf(from) >= 0) out = out.split(from).join(to);
     }
     return out;
