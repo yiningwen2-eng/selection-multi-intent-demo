@@ -134,10 +134,20 @@
       if (!fresh) {
         // 两个主页 xlsx 使用各自的演示数据；其他表格继续用通用报名名单作为兜底。
         var seed = (window.MOCK_SEED.etFiles && window.MOCK_SEED.etFiles[name]) || window.MOCK_SEED.et;
-        [seed.header].concat(seed.rows).forEach(function (row, ri) {
-          row.forEach(function (v, ci) { m.cells[etAddr(ri + 1, ci)] = v; });
-        });
-        m.marks[1] = 'header';
+        if (seed.grid && seed.grid.length) {
+          seed.grid.forEach(function (row, ri) {
+            (row || []).forEach(function (v, ci) {
+              if (v == null || v === '') return;
+              m.cells[etAddr(ri + 1, ci)] = v;
+            });
+          });
+          (seed.headerRows || [1]).forEach(function (hr) { m.marks[hr] = 'header'; });
+        } else {
+          [seed.header].concat(seed.rows || []).forEach(function (row, ri) {
+            row.forEach(function (v, ci) { m.cells[etAddr(ri + 1, ci)] = v; });
+          });
+          m.marks[1] = 'header';
+        }
         if (seed.chart) m.chart = JSON.parse(JSON.stringify(seed.chart));
       }
       return m;
@@ -1287,16 +1297,26 @@
       var isWholeRow = rg.c1 === 0 && rg.c2 === ET_COLS - 1;
       var isWholeCol = rg.r1 === 1 && rg.r2 === ET_ROWS;
       var markedHeader = rows === 1 && !!m.marks[rg.r1] && m.marks[rg.r1] === 'header';
+      var extractHit = 0, splitHit = 0, uniq = {}, uniqCount = 0;
       for (var r = rg.r1; r <= rg.r2; r++) {
         for (var c = rg.c1; c <= rg.c2; c++) {
           total++;
           var v = m.cells[etAddr(r, c)];
           if (!v) empty++;
           else {
-            if (vals.length < 4) vals.push(v);
+            var s = String(v);
+            if (vals.length < 20) vals.push(s);
             if (typeof v === 'string' && v.charAt(0) === '=') formulaCount++;
             else if (!isNaN(parseFloat(v)) && String(v).trim() !== '') numCount++;
             else textCount++;
+            /* 单元格内可提取：手机号 / 金额词 / 同格文数混排 */
+            if (/1[3-9]\d{9}/.test(s) || /\d+\s*元/.test(s) ||
+                (/[\u4e00-\u9fa5]/.test(s) && /\d/.test(s) && (s.length >= 8 || /[｜|/\s]/.test(s)))) {
+              extractHit++;
+            }
+            /* 可分列：逗号/竖线等切出 ≥2 段 */
+            if (/[,，|｜/;；]/.test(s) && s.split(/[,，|｜/;；]/).filter(Boolean).length >= 2) splitHit++;
+            if (!uniq[s]) { uniq[s] = 1; uniqCount++; }
           }
           if (r === rg.r1) {
             firstRowTotal++;
@@ -1304,6 +1324,10 @@
           }
         }
       }
+      var filledCells = Math.max(1, total - empty);
+      var canExtract = extractHit >= 2 || (extractHit / filledCells >= 0.4);
+      var canSplit = splitHit >= 2 || (splitHit / filledCells >= 0.4);
+      var dupLikely = filledCells >= 4 && uniqCount / filledCells <= 0.75;
       /* 首行像表头：首行有文案、下方多为空或选区偏空白 */
       if (firstRowTotal >= 2 && firstRowFilled / firstRowTotal >= 0.6) {
         var belowEmpty = 0, belowTotal = 0;
@@ -1359,9 +1383,10 @@
       var selectionType = isWholeCol ? 'column' : isWholeRow ? 'row' : (size >= ET_ROWS * ET_COLS * 0.8 ? 'sheet' : 'range');
       return { type: 'cells', range: { r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 },
         a1: etAddr(rg.r1, rg.c1) + ':' + etAddr(rg.r2, rg.c2), a1Start: etAddr(rg.r1, rg.c1),
-        text: vals.join('、'), emptyRatio: emptyRatio, headerLike: headerLike,
+        text: vals.join('\n'), samples: vals.slice(), emptyRatio: emptyRatio, headerLike: headerLike,
         shape: shape, rows: rows, cols: cols, selectionType: selectionType, sizeBucket: sizeBucket,
         formulaCount: formulaCount, numCount: numCount, textCount: textCount,
+        canExtract: !!canExtract, canSplit: !!canSplit, dupLikely: !!dupLikely,
         isWholeRow: isWholeRow, isWholeCol: isWholeCol,
         blockIdx: -1, start: 0, end: 0,
         rect: rect };

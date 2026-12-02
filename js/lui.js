@@ -257,7 +257,7 @@
     batch: { title: '批量修改', layer: 'L3', intent: 'tidy_batch', prompt: '按同一规则批量修改选中内容，其他内容不变；先给改动示例' },
     to_num: { title: '转为数字', layer: 'L3', intent: 'edit_value', prompt: '把选中单元格中的文本数字转为可计算数字，保留显示口径' },
     extract: { title: '提取文字', layer: 'L2', intent: 'edit_text_extract', prompt: '从选中内容提取文字或关键字段' },
-    split: { title: '分列', layer: 'L3', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
+    split: { title: '分列', layer: 'L2', intent: 'edit_struct_split', prompt: '把选中列按分隔符拆成多列' },
     dedupe: { title: '去重', layer: 'L3', intent: 'tidy_dedupe', prompt: '找出选中列重复值并高亮；询问是否删除重复行' },
     fill_form: { title: '填表明细', layer: 'L3', intent: 'build_fill', prompt: '按表头向下填写合理示例明细' },
     clone: { title: '做同款', layer: 'L3', intent: 'build_table_clone', prompt: '按选中表头与结构生成同款表' },
@@ -311,53 +311,56 @@
     ctx = ctx || {};
     var emptyish = ctx.emptyRatio >= 0.35;
     var ids;
-    switch (shape) {
-      case 'empty_block':
-        ids = ['template', 'fill_form', 'clone', 'beautify']; break;
-      case 'header_only':
-        ids = ['fill_form', 'clone', 'beautify', 'tidy']; break;
-      case 'header_with_body':
-        ids = emptyish
-          ? ['fill_down', 'tidy', 'sum', 'beautify']
-          : ['sum', 'tidy', 'beautify', 'sort']; break;
-      case 'whole_col':
-      case 'numeric_col':
-        ids = ctx.numCount > ctx.textCount
-          ? ['sum', 'to_num', 'mark_red', 'sort']
-          : ['translate', 'extract', 'dedupe', 'split']; break;
-      case 'text_col':
-        ids = ['translate', 'extract', 'dedupe', 'split']; break;
-      case 'whole_row':
-      case 'single_row':
-        ids = ['tidy', 'sort', 'beautify', 'unhide']; break;
-      case 'multi_row':
-        ids = ['tidy', 'sort', 'unhide', 'beautify']; break;
-      case 'formula_block':
-        ids = ['sum', 'explain_fx', 'to_num', 'check_fx']; break;
-      case 'data_block_num':
-        /* 纯数值块：不主动推提取 */
-        ids = emptyish
-          ? ['sum', 'fill_down', 'mark_red', 'tidy']
-          : ['sum', 'to_num', 'mark_red', 'tidy']; break;
-      case 'data_block_text':
-        /* 文本明细：提取与翻译并列，优先拆字段 */
-        ids = ['extract', 'translate', 'batch', 'tidy']; break;
-      case 'data_block_mixed':
-        /* 文数混杂：提取优先，其次整理/计算 */
-        ids = ['extract', 'tidy', 'sum', 'batch']; break;
-      case 'data_block':
-      default:
-        ids = ['sum', 'tidy', 'beautify', 'sort']; break;
+    /* 内容信号优先：可提取/可分列才推；纯短文本不推提取/分列 */
+    if (ctx.canExtract) {
+      ids = ['extract', 'tidy', 'batch', 'translate'];
+    } else if (ctx.canSplit) {
+      ids = ['split', 'tidy', 'batch', 'dedupe'];
+    } else {
+      switch (shape) {
+        case 'empty_block':
+          ids = ['template', 'fill_form', 'clone', 'beautify']; break;
+        case 'header_only':
+          ids = ['fill_form', 'clone', 'beautify', 'tidy']; break;
+        case 'header_with_body':
+          ids = emptyish
+            ? ['fill_down', 'tidy', 'sum', 'beautify']
+            : ['sum', 'tidy', 'beautify', 'sort']; break;
+        case 'whole_col':
+        case 'numeric_col':
+          ids = ctx.numCount > ctx.textCount
+            ? ['sum', 'avg', 'mark_red', 'sort']
+            : (ctx.dupLikely ? ['dedupe', 'translate', 'tidy', 'batch'] : ['translate', 'dedupe', 'tidy', 'batch']);
+          break;
+        case 'text_col':
+          ids = ctx.dupLikely
+            ? ['dedupe', 'translate', 'tidy', 'batch']
+            : ['translate', 'dedupe', 'tidy', 'batch'];
+          break;
+        case 'whole_row':
+        case 'single_row':
+          ids = ['tidy', 'sort', 'beautify', 'unhide']; break;
+        case 'multi_row':
+          ids = ['tidy', 'sort', 'unhide', 'beautify']; break;
+        case 'formula_block':
+          ids = ['sum', 'explain_fx', 'to_num', 'check_fx']; break;
+        case 'data_block_num':
+          ids = emptyish
+            ? ['sum', 'fill_down', 'mark_red', 'tidy']
+            : ['sum', 'avg', 'mark_red', 'sort']; break;
+        case 'data_block_text':
+          ids = ctx.dupLikely
+            ? ['dedupe', 'translate', 'tidy', 'batch']
+            : ['translate', 'batch', 'tidy', 'beautify']; break;
+        case 'data_block_mixed':
+          ids = ['sum', 'tidy', 'beautify', 'sort']; break;
+        case 'data_block':
+        default:
+          ids = ['sum', 'tidy', 'beautify', 'sort']; break;
+      }
     }
-    /* 单元格内同时有文本与数字（混杂）时，主动抬升「提取」；纯数值不抬 */
-    if (ctx.textCount > 0 && ctx.numCount > 0 &&
-        shape !== 'numeric_col' && shape !== 'data_block_num' && shape !== 'formula_block' &&
-        ids.indexOf('extract') < 0) {
-      ids.splice(0, 0, 'extract');
-    }
-    /* 规则层升权/降权：只在不会破坏场景主序列时插入。 */
     if (emptyish && shape !== 'empty_block' && shape !== 'header_only' &&
-        shape !== 'header_with_body' && ids.indexOf('fill_down') < 0) {
+        shape !== 'header_with_body' && ids.indexOf('fill_down') < 0 && !ctx.canExtract && !ctx.canSplit) {
       ids.splice(1, 0, 'fill_down');
     }
     if (ctx.selectionType === 'column' && ctx.sizeBucket === '1000_plus' && ctx.numCount > 0) {
@@ -367,12 +370,7 @@
       ids = ids.filter(function (id) { return id !== 'beautify'; });
       ids.push('unhide', 'row_height');
     }
-    if (ctx.selectionType === 'range' && (ctx.sizeBucket === '2_10' || ctx.sizeBucket === '11_100') &&
-        shape !== 'numeric_col' && shape !== 'text_col' && shape !== 'data_block_num' &&
-        ids.indexOf('merge') < 0) {
-      ids.splice(Math.min(2, ids.length), 0, 'merge');
-    }
-    return ids;
+    return ids.filter(Boolean).slice(0, 4);
   }
 
   /* 现网几何级联（legacy）：本期已用选区短推荐替掉固定二级，函数保留备查，运行时不调用 */
@@ -1208,31 +1206,48 @@
     }, ctx);
   }
   function demoExtractLines(ctx) {
-    var raw = String(ctx && ctx.text || '');
-    var chunks = raw.split(/[、，,\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!chunks.length) return ['字段1', '字段2', '字段3'];
+    var chunks = (ctx && ctx.samples && ctx.samples.length)
+      ? ctx.samples.slice()
+      : String(ctx && ctx.text || '').split(/[\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!chunks.length) return ['未识别到可提取字段'];
     var out = [];
     chunks.forEach(function (chunk) {
+      chunk = String(chunk || '').trim();
+      if (!chunk) return;
+      if (/^【|^序号$|^原始|^逗号|^城市$|^Dept|^日期$|^科目$|^短备注$|^说明$/.test(chunk)) return;
       var phone = chunk.match(/1[3-9]\d{9}/);
       var money = chunk.match(/(\d+(?:\.\d+)?)\s*元/);
       if (!money) money = chunk.match(/(?:金额|预算|意向|预计|差旅|月费)\s*(\d+(?:\.\d+)?)/);
       var dept = chunk.match(/销售部|市场部|综合部|华东|华南|北京|上海|深圳|广州/);
-      var name = chunk.match(/([\u4e00-\u9fa5]{2,3})(?=\s|｜|\/|$)/);
-      if (name || phone || money || dept) {
+      var name = chunk.match(/([\u4e00-\u9fa5]{2,3})(?=\s|｜|,|\/|$)/);
+      var mixed = /[\u4e00-\u9fa5]/.test(chunk) && /\d/.test(chunk) && chunk.length >= 8;
+      if (phone || money || (dept && name) || mixed) {
         if (name) out.push('姓名：' + name[1]);
         if (dept) out.push('地区/部门：' + dept[0]);
         if (phone) out.push('电话：' + phone[0]);
         if (money) out.push('金额：' + (money[1] || money[0]));
-      } else {
-        out.push(chunk);
       }
     });
     var seen = {};
-    return out.filter(function (x) {
+    out = out.filter(function (x) {
       if (seen[x]) return false;
       seen[x] = true;
       return true;
-    }).slice(0, 10);
+    }).slice(0, 12);
+    return out.length ? out : ['未识别到可提取字段，请框选提取区混排单元格'];
+  }
+  function demoSplitRows(ctx) {
+    var chunks = (ctx && ctx.samples && ctx.samples.length)
+      ? ctx.samples.slice()
+      : String(ctx && ctx.text || '').split(/[\n\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var rows = [];
+    chunks.forEach(function (chunk) {
+      chunk = String(chunk || '').trim();
+      if (!chunk || /^【|^序号$/.test(chunk)) return;
+      var parts = chunk.split(/[,，|｜/;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (parts.length >= 2) rows.push(parts);
+    });
+    return rows.length ? rows.slice(0, 8) : [['字段A', '字段B', '字段C']];
   }
   function writeExtractBeside(ctx, lines) {
     if (!cur || !cur.tab || !ctx || !ctx.range || !window.EditorAPI) return Promise.resolve(false);
@@ -1261,6 +1276,7 @@
       if (!id && /求和|合计/.test(title)) id = 'sum';
       if (!id && /平均/.test(title)) id = 'avg';
       if (!id && /计数|个数/.test(title)) id = 'count';
+      if (!id && title === '分列') id = 'split';
     }
     var rule = id && RULE_CMDS[id];
     if (!rule) return item;
@@ -1282,6 +1298,7 @@
     var title = (item && (item.title || item.label)) || '';
     var layer = (item && item.layer) || 'L3';
     if (id === 'extract' || intent === 'edit_text_extract' || /提取/.test(title)) return 'extract';
+    if (id === 'split' || intent === 'edit_struct_split' || title === '分列') return 'split';
     if (layer === 'L1' || /ask_calc|ask_view/.test(intent) || /求和|平均|合计|计数/.test(title)) return 'calc';
     if (/translate/.test(id) || /translate/.test(intent) || /翻译|译成/.test(title) || layer === 'L2') return 'translate';
     return '';
@@ -1301,7 +1318,8 @@
       { id: 'avg', title: '平均值' },
       { id: 'count', title: '计数' }
     ];
-    var taskTitle = item.title || (kind === 'translate' ? '翻译' : kind === 'extract' ? '提取文字' : '求和');
+    var taskTitle = item.title || (kind === 'translate' ? '翻译' : kind === 'extract' ? '提取文字' : kind === 'split' ? '分列' : '求和');
+    var splitRows = kind === 'split' ? demoSplitRows(ctx) : [];
     var calcKind = /平均/.test(taskTitle) ? 'avg' : (/计数|个数/.test(taskTitle) ? 'count' : 'sum');
     var calcVal = demoCalcValue(ctx, calcKind);
     var lang = /中文/.test(taskTitle) ? 'zh' : 'en';
@@ -1316,6 +1334,11 @@
       if (kind === 'extract') {
         return extractLines.map(function (line) {
           return '<div class="lui-task-line">' + esc(line) + '</div>';
+        }).join('');
+      }
+      if (kind === 'split') {
+        return splitRows.map(function (cols) {
+          return '<div class="lui-task-line">' + esc(cols.join(' | ')) + '</div>';
         }).join('');
       }
       return '<div class="lui-task-value">' + esc(formatCalcDisplay(calcKind, calcVal)) + '</div>' +
@@ -1340,7 +1363,7 @@
       toolsHtml = '<button type="button" data-task-apply>替换选区</button>' +
         '<button type="button" class="is-ghost" data-task-copy>复制</button>' +
         '<button type="button" class="is-ghost" data-task-regen>重新生成</button>';
-    } else if (kind === 'extract') {
+    } else if (kind === 'extract' || kind === 'split') {
       toolsHtml = '<button type="button" data-task-side>写到旁列</button>' +
         '<button type="button" class="is-ghost" data-task-copy>复制</button>';
     } else {
@@ -1378,6 +1401,7 @@
     function copyText() {
       if (kind === 'translate') return demoTranslateLines(ctx, lang).join('\n');
       if (kind === 'extract') return extractLines.join('\n');
+      if (kind === 'split') return splitRows.map(function (r) { return r.join(','); }).join('\n');
       return String(calcVal);
     }
     barEl.querySelector('[data-task-close]').addEventListener('click', function () { closeTaskLayer(); });
@@ -1412,8 +1436,11 @@
     });
     var sideBtn = barEl.querySelector('[data-task-side]');
     if (sideBtn) sideBtn.addEventListener('click', function () {
-      writeExtractBeside(ctx, extractLines).then(function (ok) {
-        toastLite(ok === false ? '写到旁列失败' : '已写入右侧旁列（未改原选区）');
+      var lines = kind === 'split'
+        ? splitRows.map(function (r) { return r.join('\t'); })
+        : extractLines;
+      writeExtractBeside(ctx, lines).then(function (ok) {
+        toastLite(ok === false ? '写到旁列失败' : (kind === 'split' ? '已按列写入右侧（未改原选区）' : '已写入右侧旁列（未改原选区）'));
         closeTaskLayer();
       });
     });
@@ -1744,8 +1771,8 @@
       var ready = hasLiteOffered || anchor.getAttribute('data-rec-ready') === '1' || demoVariant() === 'C';
       /* 推荐已出现过 / C 图标待命：hover 直接唤回短指令条，不再出 tip */
       if (ready && cur && cur.tab && cur.tab.type === 'et') {
-        hoverTimer = setTimeout(function () {
-          hoverTimer = null;
+      hoverTimer = setTimeout(function () {
+        hoverTimer = null;
           if (!anchor.isConnected || liteRecEl || barEl) return;
           var ctx = Editors.getContext(cur.tab);
           if (ctx && ctx.type === 'cells') showLiteRec(cur.tab, ctx, { fromHover: true });
@@ -2594,10 +2621,10 @@
         input.value = chip.prompt || chip.label || '';
         afterFill();
         if (previewVariant()) showPreviewForItem(ctx, chip);
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      });
-    });
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          });
+        });
     input.addEventListener('input', function onUserType() {
       if (previewActive) {
         previewActive = false;
