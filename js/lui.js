@@ -1147,7 +1147,7 @@
     var title = isTranslate ? item.title : '计算结果';
     var body = isTranslate
       ? '<div class="lui-task-copy"><span>原文</span><b>选中内容</b><span>译文预览</span><b class="is-result">Selected content</b></div>'
-      : '<div class="lui-task-value">¥12,680</div><div class="lui-task-copy">基于当前选区计算，暂不修改表格</div>';
+      : '<div class="lui-task-value">¥12,680</div>';
     taskLayerEl = el('<div class="lui-task-layer ' + (isTranslate ? 'is-translate' : 'is-query') + '">' +
       '<div class="lui-task-head"><b>' + esc(title) + '</b><button type="button" data-task-close>×</button></div>' +
       body +
