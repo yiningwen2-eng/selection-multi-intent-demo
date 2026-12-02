@@ -2467,7 +2467,7 @@
      管理：搜 / 增 / 改 / 删 / 置顶；侧栏收藏入库默认不置顶 */
   var FREQ_STORE_KEY = 'lui_et_cmds_v3';
   var PIN_MAX = 4;
-  var cmdManageEl = null;
+  var freqMenuApi = null; /* 当前完整态常用指令面板 API，供 closeFloats 关闭 */
 
   function newCmdId() {
     return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -2633,7 +2633,7 @@
   LUI.toggleFavorite = toggleFavorite;
 
   function closeCmdManage() {
-    if (cmdManageEl) { cmdManageEl.remove(); cmdManageEl = null; }
+    if (freqMenuApi && freqMenuApi.close) freqMenuApi.close();
   }
 
   function renderLiteCmdMenuHtml() {
@@ -2652,230 +2652,46 @@
     return html;
   }
 
-  function openCmdManage(onAdopt, anchorEl, onBack) {
-    closeCmdManage();
-    var q = '';
-    cmdManageEl = el(
-      '<div class="lui-cmd-manage" role="dialog" aria-label="更多指令">' +
-        '<div class="lui-cmd-manage-mask" data-close></div>' +
-        '<div class="lui-cmd-manage-panel">' +
-          '<div class="lui-cmd-manage-hd">' +
-            '<button type="button" class="lui-cmd-back" data-back title="返回">‹</button>' +
-            '<div class="lui-cmd-manage-title">更多指令 <span class="lui-cmd-manage-count"></span></div>' +
-            '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
-          '</div>' +
-          '<div class="lui-cmd-combo-bar">' +
-            '<input class="lui-cmd-combo" type="text" placeholder="搜索或输入新指令" />' +
-            '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
-          '</div>' +
-          '<div class="lui-cmd-tip">输入即搜索；点添加写入。☆ 置顶最多 ' + PIN_MAX + ' 条</div>' +
-          '<div class="lui-cmd-manage-body"></div>' +
-        '</div>' +
-      '</div>');
-    document.body.appendChild(cmdManageEl);
-    placeCmdManagePanel(anchorEl);
-
-    var body = cmdManageEl.querySelector('.lui-cmd-manage-body');
-    var countEl = cmdManageEl.querySelector('.lui-cmd-manage-count');
-    var combo = cmdManageEl.querySelector('.lui-cmd-combo');
-    var addOkFixed = cmdManageEl.querySelector('[data-add-ok]');
-
-    function paint() {
-      var all = listAllCmds(q);
-      countEl.textContent = '共' + loadCmdStore().items.length + '条';
-      var html = '';
-      if (!all.length) {
-        html = q
-          ? '<div class="lui-cmd-empty">无匹配结果，可点「添加」写入该指令</div>'
-          : '<div class="lui-cmd-empty">暂无指令。上方输入后点添加，或从侧栏收藏</div>';
-      } else {
-        all.forEach(function (it) { html += cmdRowHtml(it); });
-      }
-      body.innerHTML = html;
-      bindBody();
-    }
-
-    function cmdRowHtml(it) {
-      var tag = it.source === 'custom' ? '<span class="lui-cmd-tag">自定义</span>' : '';
-      return '<div class="lui-cmd-row" data-id="' + esc(it.id) + '">' +
-        '<button type="button" class="lui-cmd-row-main" data-adopt title="' + esc(it.prompt) + '">' +
-          '<span class="lui-cmd-row-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' + tag +
-        '</button>' +
-        '<div class="lui-cmd-row-acts">' +
-          '<button type="button" class="lui-cmd-ico" data-edit title="编辑">✎</button>' +
-          '<button type="button" class="lui-cmd-ico" data-del title="删除">🗑</button>' +
-          '<button type="button" class="lui-cmd-ico' + (it.pinned ? ' is-on' : '') + '" data-pin title="' +
-            (it.pinned ? '取消置顶' : '置顶（最多' + PIN_MAX + '条）') + '">' + (it.pinned ? '★' : '☆') + '</button>' +
-        '</div>' +
-      '</div>';
-    }
-
-    function bindBody() {
-      /* add 固定在面板头部，不在 body 内 */
-      Array.prototype.forEach.call(body.querySelectorAll('[data-adopt]'), function (btn) {
-        btn.addEventListener('click', function () {
-          var row = btn.closest('.lui-cmd-row');
-          var id = row && row.getAttribute('data-id');
-          var items = loadCmdStore().items;
-          for (var i = 0; i < items.length; i++) {
-            if (items[i].id === id) {
-              if (onAdopt) onAdopt(items[i].prompt);
-              closeCmdManage();
-              return;
-            }
-          }
-        });
-      });
-      Array.prototype.forEach.call(body.querySelectorAll('[data-pin]'), function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var row = btn.closest('.lui-cmd-row');
-          var id = row && row.getAttribute('data-id');
-          var items = loadCmdStore().items;
-          for (var i = 0; i < items.length; i++) {
-            if (items[i].id === id) {
-              setCmdPinned(id, !items[i].pinned);
-              paint();
-              return;
-            }
-          }
-        });
-      });
-      Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var row = btn.closest('.lui-cmd-row');
-          var id = row && row.getAttribute('data-id');
-          if (id && removeCmd(id)) {
-            toastLite('已删除');
-            paint();
-          }
-        });
-      });
-      Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var row = btn.closest('.lui-cmd-row');
-          var id = row && row.getAttribute('data-id');
-          var items = loadCmdStore().items;
-          var curItem = null;
-          for (var i = 0; i < items.length; i++) if (items[i].id === id) curItem = items[i];
-          if (!curItem) return;
-          var next = window.prompt('编辑指令内容', curItem.prompt);
-          if (next == null) return;
-          if (updateCmd(id, next)) {
-            toastLite('已保存');
-            paint();
-          }
-        });
-      });
-    }
-
-    function tryAddFromCombo() {
-      if (!combo) return;
-      var text = String(combo.value || '').trim();
-      if (!text) return;
-      if (addCustomCmd(text)) {
-        combo.value = '';
-        q = '';
-        toastLite('已添加');
-        paint();
-      } else {
-        toastLite('已存在或无效');
-      }
-    }
-    if (addOkFixed) addOkFixed.addEventListener('click', tryAddFromCombo);
-    if (combo) {
-      combo.addEventListener('input', function () {
-        q = combo.value || '';
-        paint();
-      });
-      combo.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          tryAddFromCombo();
-        }
-      });
-      setTimeout(function () { combo.focus(); }, 0);
-    }
-    Array.prototype.forEach.call(cmdManageEl.querySelectorAll('[data-close]'), function (x) {
-      x.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeCmdManage();
-      });
-    });
-    /* 返回：关管理层；底层「常用指令」轻量面板仍在（或由 onBack 重新展开） */
-    var backBtn = cmdManageEl.querySelector('[data-back]');
-    if (backBtn) {
-      backBtn.addEventListener('mousedown', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-      backBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeCmdManage();
-        /* 延后一拍，避免遮罩移除后同一次点击穿透又把轻量面板关掉 */
-        setTimeout(function () {
-          if (typeof onBack === 'function') onBack();
-        }, 0);
-      });
-    }
-    paint();
+  function renderManageShellHtml() {
+    return '<div class="lui-cmd-manage-hd">' +
+      '<button type="button" class="lui-cmd-back" data-back title="返回">‹</button>' +
+      '<div class="lui-cmd-manage-title">更多指令 <span class="lui-cmd-manage-count"></span></div>' +
+      '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
+    '</div>' +
+    '<div class="lui-cmd-combo-bar">' +
+      '<input class="lui-cmd-combo" type="text" placeholder="搜索或输入新指令" />' +
+      '<button type="button" class="lui-cmd-add-ok" data-add-ok>添加</button>' +
+    '</div>' +
+    '<div class="lui-cmd-tip">输入即搜索；点添加写入。☆ 置顶最多 ' + PIN_MAX + ' 条</div>' +
+    '<div class="lui-cmd-manage-body"></div>';
   }
 
-  function placeCmdManagePanel(anchorEl) {
-    if (!cmdManageEl) return;
-    var panel = cmdManageEl.querySelector('.lui-cmd-manage-panel');
-    if (!panel) return;
-    var w = 320;
-    var maxH = Math.min(420, Math.floor(window.innerHeight * 0.62));
-    panel.style.width = w + 'px';
-    panel.style.maxHeight = maxH + 'px';
-    var left = Math.max(12, (window.innerWidth - w) / 2);
-    var top = Math.max(24, (window.innerHeight - maxH) / 2);
-    if (anchorEl && anchorEl.getBoundingClientRect) {
-      var r = anchorEl.getBoundingClientRect();
-      left = Math.min(Math.max(12, r.right - w), window.innerWidth - w - 12);
-      top = Math.min(Math.max(12, r.bottom + 8), window.innerHeight - Math.min(maxH, 280) - 12);
-      if (top + 200 > window.innerHeight) top = Math.max(12, r.top - maxH - 8);
-    }
-    panel.style.left = left + 'px';
-    panel.style.top = top + 'px';
-    panel.style.right = 'auto';
-    panel.style.bottom = 'auto';
+  function cmdRowHtml(it) {
+    var tag = it.source === 'custom' ? '<span class="lui-cmd-tag">自定义</span>' : '';
+    return '<div class="lui-cmd-row" data-id="' + esc(it.id) + '">' +
+      '<button type="button" class="lui-cmd-row-main" data-adopt title="' + esc(it.prompt) + '">' +
+        '<span class="lui-cmd-row-lab">' + esc(it.label || shortLabelFromPrompt(it.prompt)) + '</span>' + tag +
+      '</button>' +
+      '<div class="lui-cmd-row-acts">' +
+        '<button type="button" class="lui-cmd-ico" data-edit title="编辑">✎</button>' +
+        '<button type="button" class="lui-cmd-ico" data-del title="删除">🗑</button>' +
+        '<button type="button" class="lui-cmd-ico' + (it.pinned ? ' is-on' : '') + '" data-pin title="' +
+          (it.pinned ? '取消置顶' : '置顶（最多' + PIN_MAX + '条）') + '">' + (it.pinned ? '★' : '☆') + '</button>' +
+      '</div>' +
+    '</div>';
   }
 
+  /* 常用指令 / 更多指令：同一菜单容器内切视图，锚点 right+bottom 不变，不另开浮层 */
   function wireFrequentMenu(root, input, sendBtn) {
     var wrap = root.querySelector('.lui-bar-frequent-wrap');
     if (!wrap) return;
     var btn = wrap.querySelector('.lui-bar-frequent');
     var menu = wrap.querySelector('.lui-frequent-menu');
-    function closeMenu() {
-      clearFreqPreview();
-      menu.hidden = true;
-      btn.setAttribute('aria-expanded', 'false');
-      wrap.classList.remove('is-open');
-    }
-    function fillFromItem(prompt) {
-      freqPreviewActive = false;
-      freqPreviewSaved = null;
-      input.classList.remove('is-chip-preview');
-      input.value = prompt || '';
-      if (sendBtn) {
-        var has = !!input.value.trim();
-        sendBtn.disabled = !has;
-        if (has) sendBtn.removeAttribute('hidden');
-        else sendBtn.setAttribute('hidden', '');
-      }
-      autoGrowInput(input);
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-      closeMenu();
-    }
+    var mode = 'lite';
+    var manageQ = '';
     var freqPreviewSaved = null;
     var freqPreviewActive = false;
+
     function clearFreqPreview() {
       if (!freqPreviewActive) return;
       input.value = freqPreviewSaved != null ? freqPreviewSaved : '';
@@ -2903,7 +2719,54 @@
         sendBtn.setAttribute('hidden', '');
       }
     }
-    function bindMenuItems() {
+    function fillFromItem(prompt) {
+      freqPreviewActive = false;
+      freqPreviewSaved = null;
+      input.classList.remove('is-chip-preview');
+      input.value = prompt || '';
+      if (sendBtn) {
+        var has = !!input.value.trim();
+        sendBtn.disabled = !has;
+        if (has) sendBtn.removeAttribute('hidden');
+        else sendBtn.setAttribute('hidden', '');
+      }
+      autoGrowInput(input);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      closeMenu();
+    }
+    function closeMenu() {
+      clearFreqPreview();
+      mode = 'lite';
+      manageQ = '';
+      menu.classList.remove('is-manage');
+      menu.hidden = true;
+      menu.innerHTML = '';
+      btn.setAttribute('aria-expanded', 'false');
+      wrap.classList.remove('is-open');
+    }
+    function ensureOpen() {
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      wrap.classList.add('is-open');
+    }
+    function showLiteView() {
+      mode = 'lite';
+      manageQ = '';
+      menu.classList.remove('is-manage');
+      menu.innerHTML = renderLiteCmdMenuHtml();
+      ensureOpen();
+      bindLiteItems();
+    }
+    function showManageView() {
+      mode = 'manage';
+      menu.classList.add('is-manage');
+      menu.innerHTML = renderManageShellHtml();
+      ensureOpen();
+      bindManageView();
+      paintManageBody();
+    }
+    function bindLiteItems() {
       Array.prototype.forEach.call(menu.querySelectorAll('[data-cmd-id]'), function (item) {
         item.addEventListener('mouseenter', function () {
           var id = item.getAttribute('data-cmd-id');
@@ -2934,40 +2797,142 @@
         });
       });
       var more = menu.querySelector('[data-open-manage]');
-      if (more) more.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        /* 轻量面板保持展开，盖上管理层；点返回只卸管理层，即回到图2 */
-        if (menu.hidden) openMenu();
-        openCmdManage(fillFromItem, wrap, function () {
-          openMenu();
+      if (more) {
+        more.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          showManageView();
+        });
+      }
+    }
+    function paintManageBody() {
+      var body = menu.querySelector('.lui-cmd-manage-body');
+      var countEl = menu.querySelector('.lui-cmd-manage-count');
+      if (!body || !countEl) return;
+      var all = listAllCmds(manageQ);
+      countEl.textContent = '共' + loadCmdStore().items.length + '条';
+      if (!all.length) {
+        body.innerHTML = manageQ
+          ? '<div class="lui-cmd-empty">无匹配结果，可点「添加」写入该指令</div>'
+          : '<div class="lui-cmd-empty">暂无指令。上方输入后点添加，或从侧栏收藏</div>';
+      } else {
+        body.innerHTML = all.map(cmdRowHtml).join('');
+      }
+      Array.prototype.forEach.call(body.querySelectorAll('[data-adopt]'), function (b) {
+        b.addEventListener('click', function () {
+          var row = b.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].id === id) {
+              fillFromItem(items[i].prompt);
+              return;
+            }
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-pin]'), function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = b.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].id === id) {
+              setCmdPinned(id, !items[i].pinned);
+              paintManageBody();
+              return;
+            }
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = b.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          if (id && removeCmd(id)) {
+            toastLite('已删除');
+            paintManageBody();
+          }
+        });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var row = b.closest('.lui-cmd-row');
+          var id = row && row.getAttribute('data-id');
+          var items = loadCmdStore().items;
+          var curItem = null;
+          for (var i = 0; i < items.length; i++) if (items[i].id === id) curItem = items[i];
+          if (!curItem) return;
+          var next = window.prompt('编辑指令内容', curItem.prompt);
+          if (next == null) return;
+          if (updateCmd(id, next)) {
+            toastLite('已保存');
+            paintManageBody();
+          }
         });
       });
     }
-    function openMenu() {
-      menu.innerHTML = renderLiteCmdMenuHtml();
-      menu.hidden = false;
-      btn.setAttribute('aria-expanded', 'true');
-      wrap.classList.add('is-open');
-      bindMenuItems();
+    function bindManageView() {
+      var backBtn = menu.querySelector('[data-back]');
+      var closeBtn = menu.querySelector('[data-close]');
+      var combo = menu.querySelector('.lui-cmd-combo');
+      var addOk = menu.querySelector('[data-add-ok]');
+      if (backBtn) {
+        backBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          showLiteView();
+        });
+      }
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+        });
+      }
+      function tryAddFromCombo() {
+        if (!combo) return;
+        var text = String(combo.value || '').trim();
+        if (!text) return;
+        if (addCustomCmd(text)) {
+          combo.value = '';
+          manageQ = '';
+          toastLite('已添加');
+          paintManageBody();
+        } else {
+          toastLite('已存在或无效');
+        }
+      }
+      if (addOk) addOk.addEventListener('click', tryAddFromCombo);
+      if (combo) {
+        combo.addEventListener('input', function () {
+          manageQ = combo.value || '';
+          paintManageBody();
+        });
+        combo.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            tryAddFromCombo();
+          }
+        });
+        setTimeout(function () { combo.focus(); }, 0);
+      }
     }
+
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (menu.hidden) openMenu(); else closeMenu();
+      if (menu.hidden) showLiteView();
+      else closeMenu();
     });
-    var reopenGuardUntil = 0;
     document.addEventListener('mousedown', function onDoc(e) {
       if (!root.isConnected) { document.removeEventListener('mousedown', onDoc); return; }
-      if (Date.now() < reopenGuardUntil) return;
-      if (cmdManageEl && cmdManageEl.contains(e.target)) return;
       if (!wrap.contains(e.target)) closeMenu();
     });
-    /* 暴露给返回：短暂忽略 document 关闭，防止点击穿透 */
-    var _openMenu = openMenu;
-    openMenu = function () {
-      reopenGuardUntil = Date.now() + 320;
-      _openMenu();
-    };
+    freqMenuApi = { close: closeMenu, showLite: showLiteView, showManage: showManageView };
   }
 
   /* 多行时向上长高：卡在推荐行顶不变，整框 top 上移 */

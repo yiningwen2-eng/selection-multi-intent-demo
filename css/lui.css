@@ -402,11 +402,21 @@ button.lui-lite-expand:hover,
 }
 .lui-bar-frequent:hover,
 .lui-bar-frequent-wrap.is-open .lui-bar-frequent { background: #e5e7eb; color: #111827; }
+/* 置顶指令 / 更多指令共用同一容器：right+bottom 锚点不变，仅内容切换 */
 .lui-frequent-menu {
-  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 2;
-  min-width: 200px; max-width: 260px; padding: 6px; border-radius: 10px;
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20;
+  box-sizing: border-box;
+  width: 240px; min-width: 240px; max-width: 240px;
+  padding: 6px; border-radius: 10px;
   background: #fff; border: 1px solid #e5e7eb;
   box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
+  display: flex; flex-direction: column;
+  max-height: min(420px, 62vh); overflow: hidden;
+}
+.lui-frequent-menu.is-manage {
+  width: 300px; min-width: 300px; max-width: 300px;
+  padding: 0;
+  /* 仍贴右下锚点，向左变宽，不上下跳动 */
 }
 .lui-frequent-sec {
   padding: 6px 8px 2px; font-size: 11px; color: #9ca3af;
@@ -428,15 +438,6 @@ button.lui-lite-expand:hover,
 }
 .lui-frequent-more:hover { background: #eff6ff; }
 
-/* 更多指令 = 一级「常用指令」的二级紧凑面板，高度随内容、有上限 */
-.lui-cmd-manage { position: fixed; inset: 0; z-index: 10080; }
-.lui-cmd-manage-mask { position: absolute; inset: 0; background: rgba(15, 23, 42, .2); }
-.lui-cmd-manage-panel {
-  position: absolute; width: 320px; max-height: min(420px, 62vh);
-  display: flex; flex-direction: column;
-  background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, .16); overflow: hidden;
-}
 .lui-cmd-manage-hd {
   display: flex; align-items: center; gap: 4px;
   padding: 10px 10px 6px; flex-shrink: 0;
