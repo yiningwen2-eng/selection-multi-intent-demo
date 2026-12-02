@@ -500,6 +500,18 @@
     });
     return { lite: lite.slice(0, 4), full: full.slice(0, 4), shape: shape };
   }
+  function filterLegacyStructureRecs(pool, ctx) {
+    if (!pool) return [];
+    var allowStructure = !!(ctx && (ctx.shape === 'whole_row' || ctx.shape === 'single_row') &&
+      ctx.selectionType === 'row' && ctx.sizeBucket === '2_10');
+    if (allowStructure) return pool;
+    return pool.filter(function (x) {
+      var id = x && x.id;
+      var title = x && (x.title || x.label);
+      return id !== 'merge' && id !== 'merge_cells' && id !== 'center_span' &&
+        title !== '合并单元格' && title !== '跨列居中';
+    });
+  }
   /* 规则验收入口：不改现有 UI，供 Demo 控制台/场景面板读取 4 条结果。 */
   LUI.getRecs = function (ctx) {
     ctx = ctx || {};
@@ -522,7 +534,13 @@
   function chipsForContext(ctx) {
     /* 与 S1/hover 同文案：优先本选区已展示过的 lastLitePool；无二级 */
     if (cur.tab.type === 'et' && ctx && ctx.type === 'cells' && lastLitePool && lastLitePool.length) {
-      return lastLitePool.map(function (c) {
+      var cached = filterLegacyStructureRecs(lastLitePool, ctx);
+      var fresh = filterLegacyStructureRecs(recPoolForContext(ctx).lite || [], ctx);
+      cached.concat(fresh).forEach(function (c) {
+        if (cached.length >= 4 || cached.some(function (x) { return x.id === c.id; })) return;
+        cached.push(c);
+      });
+      return cached.slice(0, 4).map(function (c) {
         return {
           label: c.title || c.label || '',
           prompt: c.prompt || c.title || c.label || '',
@@ -1047,6 +1065,14 @@
     var pool = lastLitePool.length && opts.fromHover
       ? lastLitePool
       : (recPoolForContext(ctx).lite || []);
+    pool = filterLegacyStructureRecs(pool, ctx);
+    if (pool.length < 4) {
+      var freshPool = filterLegacyStructureRecs(recPoolForContext(ctx).lite || [], ctx);
+      freshPool.forEach(function (c) {
+        if (pool.length >= 4 || pool.some(function (x) { return x.id === c.id; })) return;
+        pool.push(c);
+      });
+    }
     if (!pool.length) return;
     lastLitePool = pool.slice();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
