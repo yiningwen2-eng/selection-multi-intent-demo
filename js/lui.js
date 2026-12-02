@@ -2431,6 +2431,7 @@
     }
     var draft = cur.tab.type === 'et' && cur.tab.doc.etAiDraft && cur.tab.doc.etAiDraft.key === etContextKey(ctx)
       ? cur.tab.doc.etAiDraft.text : '';
+    input.classList.remove('is-chip-preview');
     input.value = prefill || draft || '';
     syncSendVisible();
     autoGrowInput(input);
@@ -2713,9 +2714,13 @@
     var manageQ = '';
     var freqPreviewSaved = null;
     var freqPreviewActive = false;
+    var suppressFreqPreview = false;
 
     function clearFreqPreview() {
-      if (!freqPreviewActive) return;
+      if (!freqPreviewActive) {
+        input.classList.remove('is-chip-preview');
+        return;
+      }
       input.value = freqPreviewSaved != null ? freqPreviewSaved : '';
       input.classList.remove('is-chip-preview');
       freqPreviewActive = false;
@@ -2729,6 +2734,7 @@
       autoGrowInput(input);
     }
     function showFreqPreview(text) {
+      if (suppressFreqPreview) return;
       if (!freqPreviewActive) {
         freqPreviewSaved = input.value;
         freqPreviewActive = true;
@@ -2742,6 +2748,7 @@
       }
     }
     function fillFromItem(prompt) {
+      suppressFreqPreview = true;
       freqPreviewActive = false;
       freqPreviewSaved = null;
       input.classList.remove('is-chip-preview');
@@ -2753,9 +2760,12 @@
         else sendBtn.setAttribute('hidden', '');
       }
       autoGrowInput(input);
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
       closeMenu();
+      /* 关菜单后再清一次预显态并聚焦，避免 focus 引发的二次 hover 把字刷灰 */
+      input.classList.remove('is-chip-preview');
+      input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+      setTimeout(function () { suppressFreqPreview = false; }, 0);
     }
     function ensurePanes() {
       if (menu.getAttribute('data-panes') === '1') return;
@@ -2770,6 +2780,7 @@
     }
     function closeMenu() {
       clearFreqPreview();
+      suppressFreqPreview = false;
       mode = 'lite';
       manageQ = '';
       menu.classList.remove('is-manage');
@@ -3016,6 +3027,8 @@
   function paintChips(box, chips, ctx, input, sendBtn, syncSend) {
     var previewSaved = null;
     var previewActive = false;
+    /* 点击置入后指针仍在 chip 上会再触发 mouseenter，禁止把已提交文案重新标成灰字 */
+    var suppressHoverPreview = false;
     function afterFill() {
       if (syncSend) syncSend();
       else {
@@ -3026,15 +3039,22 @@
       }
       autoGrowInput(input);
     }
-    function clearInputPreview() {
-      if (!previewActive) return;
-      input.value = previewSaved != null ? previewSaved : '';
-      input.classList.remove('is-chip-preview');
+    function endPreviewMode() {
       previewActive = false;
       previewSaved = null;
+      input.classList.remove('is-chip-preview');
+    }
+    function clearInputPreview() {
+      if (!previewActive) {
+        input.classList.remove('is-chip-preview');
+        return;
+      }
+      input.value = previewSaved != null ? previewSaved : '';
+      endPreviewMode();
       afterFill();
     }
     function showInputPreview(text) {
+      if (suppressHoverPreview) return;
       if (!previewActive) {
         previewSaved = input.classList.contains('is-chip-preview') ? previewSaved : input.value;
         previewActive = true;
@@ -3047,16 +3067,31 @@
         sendBtn.setAttribute('hidden', '');
       }
     }
+    function commitChipText(text) {
+      suppressHoverPreview = true;
+      endPreviewMode();
+      input.value = text || '';
+      afterFill();
+      input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+    }
     box.innerHTML = '<div class="lui-chip-list">' + chips.map(function (c, i) {
       return '<button type="button" class="lui-chip" data-i="' + i + '"' +
         (c.contentType ? ' data-type="' + esc(c.contentType) + '"' : '') + '>' +
         '<span class="lui-chip-label">' + esc(c.label) + '</span></button>';
     }).join('') + '</div>';
+    box.addEventListener('mouseleave', function () {
+      suppressHoverPreview = false;
+      clearInputPreview();
+    });
     Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (chipEl) {
       chipEl.addEventListener('mouseenter', function () {
         var chip = chips[+chipEl.getAttribute('data-i')];
-        /* 即时结果类：hover 不置入长 prompt，避免与点击进任务面板两套口径 */
-        if (chip.layer === 'L1' || chip.layer === 'L2') return;
+        /* 即时结果类：hover 不置入；若从 L3 滑过来，清掉残留灰字预显 */
+        if (chip.layer === 'L1' || chip.layer === 'L2') {
+          clearInputPreview();
+          return;
+        }
         showInputPreview(chip.prompt || chip.label || '');
       });
       chipEl.addEventListener('mouseleave', function (e) {
@@ -3065,29 +3100,25 @@
       });
       chipEl.addEventListener('click', function () {
         var chip = resolveRecItem(chips[+chipEl.getAttribute('data-i')], ctx);
+        endPreviewMode();
         if (BUILD_CMD_IDS[chip.id] || chip.action === 'open_build_sidebar') {
+          suppressHoverPreview = true;
           openBuildSidebar(ctx, chip);
           return;
         }
-        if (showLayerTask(ctx, chip)) return;
+        if (showLayerTask(ctx, chip)) {
+          suppressHoverPreview = true;
+          return;
+        }
         Array.prototype.forEach.call(box.querySelectorAll('.lui-chip'), function (x) { x.classList.remove('is-open'); });
         chipEl.classList.add('is-open');
-        previewActive = false;
-        previewSaved = null;
-        input.classList.remove('is-chip-preview');
-        input.value = chip.prompt || chip.label || '';
-        afterFill();
+        commitChipText(chip.prompt || chip.label || '');
         if (previewVariant()) showPreviewForItem(ctx, chip);
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-          });
-        });
+      });
+    });
     input.addEventListener('input', function onUserType() {
-      if (previewActive) {
-        previewActive = false;
-        previewSaved = null;
-        input.classList.remove('is-chip-preview');
-      }
+      suppressHoverPreview = false;
+      if (previewActive || input.classList.contains('is-chip-preview')) endPreviewMode();
     });
     var chipEls = box.querySelectorAll('.lui-chip');
     if (chipEls.length) chipEls[chipEls.length - 1].addEventListener('keydown', function (e) {
