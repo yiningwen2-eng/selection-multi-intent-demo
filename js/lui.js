@@ -2652,7 +2652,7 @@
     return html;
   }
 
-  function openCmdManage(onAdopt, anchorEl) {
+  function openCmdManage(onAdopt, anchorEl, onBack) {
     closeCmdManage();
     var q = '';
     cmdManageEl = el(
@@ -2660,7 +2660,7 @@
         '<div class="lui-cmd-manage-mask" data-close></div>' +
         '<div class="lui-cmd-manage-panel">' +
           '<div class="lui-cmd-manage-hd">' +
-            '<button type="button" class="lui-cmd-back" data-close title="返回">‹</button>' +
+            '<button type="button" class="lui-cmd-back" data-back title="返回">‹</button>' +
             '<div class="lui-cmd-manage-title">更多指令 <span class="lui-cmd-manage-count"></span></div>' +
             '<button type="button" class="lui-cmd-manage-x" data-close aria-label="关闭">×</button>' +
           '</div>' +
@@ -2801,6 +2801,14 @@
     Array.prototype.forEach.call(cmdManageEl.querySelectorAll('[data-close]'), function (x) {
       x.addEventListener('click', closeCmdManage);
     });
+    /* 返回：关掉管理页，回到「常用指令」轻量面板（置顶列表 + 更多指令） */
+    var backBtn = cmdManageEl.querySelector('[data-back]');
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        closeCmdManage();
+        if (typeof onBack === 'function') onBack();
+      });
+    }
     paint();
   }
 
@@ -2916,7 +2924,9 @@
       if (more) more.addEventListener('click', function (e) {
         e.stopPropagation();
         closeMenu();
-        openCmdManage(fillFromItem, wrap);
+        openCmdManage(fillFromItem, wrap, function () {
+          openMenu();
+        });
       });
     }
     function openMenu() {
