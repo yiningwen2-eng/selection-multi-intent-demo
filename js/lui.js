@@ -2017,6 +2017,28 @@
     if (tab.doc.etAiDraft && tab.doc.etAiDraft.key !== key) tab.doc.etAiDraft = null;
   };
 
+  /* 列宽/布局变了但选区未变：只重锚入口与短指令，不拆选区状态 */
+  LUI.syncEtSelChrome = function (tab) {
+    if (!cur || cur.tab !== tab || tab.type !== 'et') return;
+    var ctx = Editors.getContext(tab);
+    if (!ctx || ctx.type !== 'cells' || !ctx.rect) return;
+    if (tblBtnEl) {
+      var iconPos = anchorIconAtSelBR(ctx, tblBtnEl.offsetWidth || ICON_SLOT, tblBtnEl.offsetHeight || ICON_SLOT);
+      tblBtnEl.style.left = iconPos.left + 'px';
+      tblBtnEl.style.top = iconPos.top + 'px';
+      var mode = (lastEntryPos && lastEntryPos.mode) || 'icon';
+      lastEntryPos = {
+        left: iconPos.left, top: iconPos.top, width: ICON_SLOT,
+        anchorRight: iconPos.left + ICON_SLOT, mode: mode, pinRight: false
+      };
+    }
+    if (liteRecEl) placeLiteAtSelBR(liteRecEl, ctx);
+    if (barEl && barCtx && barCtx.type === 'cells') {
+      barCtx = ctx;
+      placeEtBar(ctx);
+    }
+  };
+
   /* 入口 B：表格图表对象悬浮菜单。仅单选图表时出现，首项为「AI 编辑」。 */
   LUI.onEtChartSel = function (tab) {
     if (!cur || cur.tab !== tab || tab.type !== 'et' || playing || !storedOn(ET_ENTRY_SETTING)) return;

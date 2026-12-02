@@ -485,6 +485,32 @@
     td.classList.toggle('cs-bold', !!st.bold);
     td.classList.toggle('ai-diff-cell', etInPending(tab.doc, r, c));
   }
+  /* 按内容加宽列（公式等长文本）；改完必须重画区选外框，否则绿框仍按旧列宽 */
+  function etFitColWidth(root, c, text) {
+    if (!root || c == null || c < 0) return;
+    var s = String(text || '');
+    if (!s) return;
+    var need = Math.ceil(s.length * 7.2 + 16);
+    need = Math.max(72, Math.min(320, need));
+    var th = root.querySelector('th[data-c="' + c + '"]');
+    var curW = th ? (parseInt(th.style.width, 10) || th.offsetWidth || 72) : 72;
+    if (need <= curW + 1) return;
+    if (th) {
+      th.style.width = need + 'px';
+      th.style.minWidth = need + 'px';
+    }
+    var tds = root.querySelectorAll('td[data-c="' + c + '"]');
+    Array.prototype.forEach.call(tds, function (td) {
+      td.style.width = need + 'px';
+      td.style.minWidth = need + 'px';
+    });
+  }
+  function etRefreshSelectionChrome(tab) {
+    if (!tab) return;
+    var paint = tab._etPaintSel;
+    if (typeof paint === 'function') paint();
+    if (window.LUI && typeof LUI.syncEtSelChrome === 'function') LUI.syncEtSelChrome(tab);
+  }
 
   /* 「测试集｜批量制作」中的可选图表对象：纯 CSS 柱形图，数据来自 mock-files.js。 */
   function etChartHtml(m) {
@@ -898,6 +924,7 @@
     }
     document.addEventListener('mouseup', onEtMouseUp);
 
+    tab._etPaintSel = paintSel;
     paintSel(); // 首刷：恢复模型里持久化的选区（切 tab 回来 DOM 是重建的，class/overlay 都要重挂）
   }
 
@@ -1952,6 +1979,7 @@
         var c0 = a.anchor.charCodeAt(0) - 65;
         var r0 = parseInt(a.anchor.slice(1), 10);
         var root = liveRoot(tab);
+        var touchedCols = {};
         a.rows.forEach(function (row, i) {
           row.forEach(function (v, j) {
             var r = r0 + i, c = c0 + j, addr = etAddr(r, c);
@@ -1959,6 +1987,10 @@
             if (root) {
               var td = root.querySelector('td[data-r="' + r + '"][data-c="' + c + '"]');
               if (td) td.textContent = v == null ? '' : String(v);
+              if (v != null && v !== '') {
+                etFitColWidth(root, c, v);
+                touchedCols[c] = 1;
+              }
             }
           });
         });
@@ -1967,6 +1999,10 @@
           var fx = root.querySelector('.et-fx-input');
           if (fx) fx.value = m.cells[etAddr(m.sel.r, m.sel.c)] || '';
         }
+        if (root && Object.keys(touchedCols).length) {
+          requestAnimationFrame(function () { etRefreshSelectionChrome(tab); });
+        }
+        return Promise.resolve(true);
       },
       /* { type:'et.highlightRows', rows:[3,7], color:'dup'|'header' } */
       highlightRows: function (tab, a) {
@@ -2048,6 +2084,9 @@
           var td = root.querySelector('td[data-r="' + wr + '"][data-c="' + wc + '"]');
           if (td) td.textContent = String(val);
           etPaintCell(tab, root, wr, wc);
+          etFitColWidth(root, wc, String(val));
+          /* 列宽变了后按新几何重画区选绿框 / 入口锚点 */
+          requestAnimationFrame(function () { etRefreshSelectionChrome(tab); });
         }
         return Promise.resolve(true);
       },
