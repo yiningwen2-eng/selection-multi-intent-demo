@@ -630,8 +630,11 @@
       tdAt(m.sel.r, m.sel.c).scrollIntoView({ block: 'nearest' });
     }
 
-    /* 区选：锚点（m.sel）不动，选区扩到 (r,c)；拖回锚点则退回单选 */
-    function setRange(r, c) {
+    /* 区选：锚点（m.sel）不动，选区扩到 (r,c)；拖回锚点则退回单选。
+       opts.silent：拖拽中不通知 LUI（避免浮层出现在指针下导致命中旁列）
+       opts.scroll：拖拽中禁止 scrollIntoView（横向滚动会让静止指针落到空列） */
+    function setRange(r, c, opts) {
+      opts = opts || {};
       r = clampR(r); c = clampC(c);
       if (r === m.sel.r && c === m.sel.c) m.selRange = null;
       else m.selRange = {
@@ -640,8 +643,8 @@
       };
       m.chartSelected = false;
       paintSel();
-      notifySelectionChanged();
-      tdAt(r, c).scrollIntoView({ block: 'nearest' });
+      if (!opts.silent) notifySelectionChanged();
+      if (opts.scroll !== false) tdAt(r, c).scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     function selectRow(r) { // 点行号：整行（锚点落在该行 A 列格）
@@ -718,8 +721,10 @@
     }
 
     /* 拖拽框选：document 级 mousemove/mouseup（mousedown 时挂上、松手自卸）。
-       禁止用 A1 固定宽高推列号（宽表列宽不均时会偏到旁列）；优先命中指针下单元格。 */
-    function startDrag() {
+       - 命中真实单元格，不用 A1 固定宽高推列号
+       - 拖拽中不 scroll、不唤起 LUI；指针落到浮层/表外时忽略，避免扩到空列 */
+    function startDrag(anchorR, anchorC) {
+      var last = { r: anchorR, c: anchorC };
       function colAtX(x) {
         var lo = 0, hi = ET_COLS - 1;
         var left0 = tdAt(1, 0).getBoundingClientRect().left;
@@ -752,24 +757,33 @@
       }
       function cellFromPoint(x, y) {
         var el = document.elementFromPoint(x, y);
-        var td = el && el.closest && el.closest('td[data-c]');
+        if (!el) return null;
+        var td = el.closest && el.closest('td[data-c]');
         if (td && wrap.contains(td)) {
           return { r: clampR(+td.getAttribute('data-r')), c: clampC(+td.getAttribute('data-c')) };
         }
-        var th = el && el.closest && el.closest('th[data-c]');
+        var th = el.closest && el.closest('th[data-c]');
         if (th && wrap.contains(th)) {
-          return { r: m.sel.r, c: clampC(+th.getAttribute('data-c')) };
+          return { r: last.r, c: clampC(+th.getAttribute('data-c')) };
         }
-        return { r: rowAtY(y), c: colAtX(x) };
+        /* 仍在网格内（行号/空隙）：按几何定位；落到 LUI 浮层等表外元素：忽略本次 move */
+        if (wrap.contains(el) || (el.closest && el.closest('.et-grid-wrap') === wrap)) {
+          return { r: rowAtY(y), c: colAtX(x) };
+        }
+        return null;
       }
       function onMove(e) {
         if (!wrap.isConnected) { onUp(); return; }
         var p = cellFromPoint(e.clientX, e.clientY);
-        setRange(p.r, p.c);
+        if (!p) return;
+        if (p.r === last.r && p.c === last.c) return;
+        last = p;
+        setRange(p.r, p.c, { silent: true, scroll: false });
       }
       function onUp() {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup', onUp);
+        notifySelectionChanged();
       }
       document.addEventListener('mousemove', onMove);
       document.addEventListener('mouseup', onUp);
@@ -783,7 +797,14 @@
       if (td) {
         var r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
         if (e.shiftKey) setRange(r, c); // Shift+点击：锚点不动，扩选区
-        else { setActive(r, c); startDrag(); }
+        else {
+          /* 拖选开始：先落锚点但不急着出 LUI，松手/单击后再通知 */
+          m.sel = { r: clampR(r), c: clampC(c) };
+          m.selRange = null;
+          m.chartSelected = false;
+          paintSel();
+          startDrag(m.sel.r, m.sel.c);
+        }
       } else if (e.target.closest('td.row-head')) {
         selectRow(+e.target.closest('td.row-head').getAttribute('data-r'));
       } else if (e.target.closest('th[data-c]')) {
