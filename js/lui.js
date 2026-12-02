@@ -1157,6 +1157,12 @@
         '<button type="button" data-task-secondary>' + (isTranslate ? '写到旁边' : '复制结果') + '</button>' +
       '</div></div>');
     barEl.appendChild(taskLayerEl);
+    taskLayerEl.classList.add('lui-task-inline');
+    taskLayerEl.style.position = 'relative';
+    taskLayerEl.style.left = 'auto';
+    taskLayerEl.style.top = 'auto';
+    taskLayerEl.style.width = 'calc(100% - 48px)';
+    taskLayerEl.style.margin = '8px 12px 0 36px';
     taskLayerEl.querySelector('[data-task-close]').addEventListener('click', closeTaskLayer);
     taskLayerEl.querySelector('[data-task-primary]').addEventListener('click', function () {
       toastLite(isTranslate ? '已替换当前选区（Demo）' : '已写入当前选区下方（Demo）');
