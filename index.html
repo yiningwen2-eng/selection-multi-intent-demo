@@ -9,11 +9,11 @@
 <!-- ribbon 复用样式（抽取自 wps-ribbon/previews，原样保留） -->
 <link rel="stylesheet" href="css/ribbon.css">
 <!-- 页面样式 -->
-<link rel="stylesheet" href="css/app.css?v=20261202-ext16">
+<link rel="stylesheet" href="css/app.css?v=20261204-v2">
 <!-- 灵犀侧边栏样式 -->
-<link rel="stylesheet" href="css/agent.css?v=20261202-build2">
+<link rel="stylesheet" href="css/agent.css?v=20261204-v2">
 <!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
-  <link rel="stylesheet" href="css/lui.css?v=20261202-ext16">
+  <link rel="stylesheet" href="css/lui.css?v=20261204-v2">
   <style>
     /* 文档流顶条：占高度、不 fixed，不盖菜单/画布 */
     body{display:flex;flex-direction:column}
@@ -73,23 +73,19 @@
 </head>
 <body>
   <div class="demo-guide" id="demoGuide">
-    <b>选区多意图推荐 · 确认清单主路径 = A</b>
-    <label>交互方案
-      <select id="demoVariant" aria-label="交互方案">
-        <option value="A">A 松手→直接短指令（主路径）</option>
-        <option value="AP">A+ 点击明确意图后展示预览（演示）</option>
-        <option value="B">B 短指令常驻不收回</option>
-        <option value="C">C 先 icon · hover 才出（对照）</option>
-        <option value="D">D 先 icon 再延展（旧对照）</option>
+    <b>选区多意图推荐 · 高确定性主路径</b>
+    <label>当前策略
+      <select id="demoVariant" aria-label="当前策略">
+        <option value="A">高确定性推荐</option>
       </select>
     </label>
     <div class="var-desc" id="demoVariantDesc"></div>
     <details>
       <summary>试法说明</summary>
       <div class="muted">
-        打开「费用台账.xlsx」。按列框选试推荐：金额→求和；英文摘要→翻译（真译+替换选区）；联系信息→提取（原文汇总）；业务标签→分列（直接写旁列、无预览）。<br>
+        打开「费用台账.xlsx」。纯数字列会直接展示求和结果；英文摘要→翻译（真译+替换选区）；联系信息→提取（原文汇总）；业务标签→分列（直接写旁列、无预览）。<br>
         空白/仅表头机制：圈空白区→新建表格；主表明细下方有 3 张空壳子表（仅表头+框线），圈表头或整张子表→「填表明细」优先；完整指令为粘贴内容/上传文件并按表头对齐填入。<br>
-        点推荐统一进圈选输入框（L1/L2 出结果面板；分列直写），不跳侧栏载入选区。密实明细不会出现「新建表格/做同款/填表明细」。
+        无法高确定性识别时只显示 AI 图标；推荐最多 2 条。轻量任务在画布内完成，不跳侧栏载入选区。密实明细不会出现「新建表格/做同款/填表明细」。
       </div>
     </details>
   </div>
@@ -106,28 +102,24 @@
   <div id="modal-root"></div>
 
   <script src="js/icons.js?v=20261003"></script>
-  <script src="js/mock-files.js?v=20261202-ext16"></script>
+  <script src="js/mock-files.js?v=20261204-v2"></script>
   <script src="js/mock/agent-scripts.js?v=202610"></script>
   <script src="js/mock/lui-scripts.js"></script>
   <script src="ribbons/wps.js"></script>
   <script src="ribbons/et.js"></script>
   <script src="ribbons/wpp.js"></script>
   <script src="ribbons/pdf.js"></script>
-  <script src="js/agent.js?v=20261202-ext16"></script>
+  <script src="js/agent.js?v=20261204-v2"></script>
   <script src="js/ribbon-ladder.js"></script>
-  <script src="js/editors.js?v=20261202-ext16"></script>
+  <script src="js/editors.js?v=20261204-v2"></script>
   <script src="js/editor-api.js"></script>
-  <script src="js/lui.js?v=20261202-ext16"></script>
+  <script src="js/lui.js?v=20261204-v2"></script>
   <script src="js/home.js"></script>
   <script src="js/app.js?v=20261130-cmd3"></script>
   <script>
     (function () {
       var DESCS = {
-        A: '确认清单主路径：松手直接 S1；收回落 S0；点开 S2=完整框+同批短推荐（无二级）。',
-        AP: 'A+：保持 A 链路；点击美化/模板/图表意图后，S2 下方展示同类型预览。',
-        B: '短指令常驻，本选区不自动收回。',
-        C: '对照：先出 icon，hover 才出短指令。',
-        D: '对照旧：先 icon 再延展，会闪一下。'
+        A: '高确定性场景才推荐；纯数字选区直接展示计算结果，其他推荐最多 2 条。'
       };
       var sel = document.getElementById('demoVariant');
       var desc = document.getElementById('demoVariantDesc');
@@ -151,4 +143,5 @@
   </script>
 </body>
 </html>
+
 

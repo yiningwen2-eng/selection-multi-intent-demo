@@ -355,7 +355,7 @@
     };
   }
   function shortCmds(ids, ctx) {
-    return ids.map(function (id) { return shortCmd(id, ctx); }).filter(Boolean).slice(0, 4);
+    return ids.map(function (id) { return shortCmd(id, ctx); }).filter(Boolean).slice(0, 2);
   }
 
   /* 交互方案：A 就绪即出（推荐）/ B 常驻不收回 / C 图标待命 / D 旧延展对比 */
@@ -428,7 +428,7 @@
           if (!seen[pad]) { seen[pad] = true; uniq.push(pad); }
         });
       }
-      return uniq.slice(0, 4);
+      return uniq.slice(0, 2);
     }
     /* 内容信号：有分隔符优先分列；混排字段才提取；二者可并存 */
     if (ctx.canSplit && ctx.canExtract) {
@@ -491,7 +491,7 @@
       ids = ids.filter(function (id) { return id !== 'beautify'; });
       ids.push('unhide', 'row_height');
     }
-    return ids.filter(Boolean).slice(0, 4);
+    return ids.filter(Boolean).slice(0, 2);
   }
 
   /* 现网几何级联（legacy）：本期已用选区短推荐替掉固定二级，函数保留备查，运行时不调用 */
@@ -602,24 +602,16 @@
     /* 纯空白不强行用美化/整理凑四条；其它建表场景才允许编辑兜底 */
     var fallback = shape === 'empty_block'
       ? []
-      : (buildShape ? ['beautify', 'tidy'] : ['sum', 'tidy', 'beautify', 'batch']);
+      : (buildShape ? ['beautify'] : ['sum', 'tidy']);
     fallback.forEach(function (id) {
-      if (selected.length >= 4) return;
+      if (selected.length >= 2) return;
       var cmd = RULE_CMDS[id] || SHORT_CMDS[id];
       if (cmd && !seenIntent[id]) {
         seenIntent[id] = true;
         selected.push(id);
       }
     });
-    var lite = shortCmds(selected, ctx).slice(0, 4);
-    if (shape !== 'empty_block') {
-      while (lite.length < 4) {
-        var padId = buildShape ? (lite.some(function (x) { return x.id === 'tidy'; }) ? 'beautify' : 'tidy') : 'sum_view';
-        var extra = shortCmd(padId, ctx);
-        if (!extra || lite.some(function (x) { return x.id === extra.id; })) break;
-        lite.push(extra);
-      }
-    }
+    var lite = shortCmds(selected, ctx).slice(0, 2);
     /* S1/hover/S2 同一套短标题；推荐替掉现网固定二级，不再挂 subs */
     var full = lite.map(function (c) {
       var title = c.title || c.label || '';
@@ -635,7 +627,7 @@
         subs: null
       };
     });
-    return { lite: lite.slice(0, 4), full: full.slice(0, 4), shape: shape };
+    return { lite: lite.slice(0, 2), full: full.slice(0, 2), shape: shape };
   }
   function filterLegacyStructureRecs(pool, ctx) {
     if (!pool) return [];
@@ -704,7 +696,7 @@
         if (cached.length >= 4 || cached.some(function (x) { return x.id === c.id; })) return;
         cached.push(c);
       });
-      return cached.slice(0, 4).map(function (c) {
+      return cached.slice(0, 2).map(function (c) {
         return {
           label: c.title || c.label || '',
           prompt: c.prompt || c.title || c.label || '',
@@ -857,6 +849,16 @@
       if (!etCtx || etCtx.type !== 'cells') return;
       var rangeKey = 'cells:' + etCtx.a1;
       if (m.etAiSentKey === rangeKey) return; // 当前选区已发送：入口隐藏，直到选区变化
+      /* 高确定性数字选区：直接展示计算结果，不要求用户先点“求和”。 */
+      var directCalc = (etCtx.shape === 'numeric_col' || etCtx.shape === 'whole_col' ||
+        etCtx.shape === 'single_row' || etCtx.shape === 'whole_row' ||
+        etCtx.shape === 'data_block_num') &&
+        etCtx.numCount >= 2 && etCtx.textCount === 0 && etCtx.emptyRatio <= 0.1;
+      if (directCalc && m.etCalcShownKey !== rangeKey) {
+        m.etCalcShownKey = rangeKey;
+        showLayerTask(etCtx, { id: 'sum', title: '求和', layer: 'L1', intent: 'ask_calc' });
+        return;
+      }
       cell = cur.root.querySelector('td[data-r="' + rng.r2 + '"][data-c="' + rng.c2 + '"]');
     }
     if (!cell) return;
@@ -1233,14 +1235,15 @@
       ? lastLitePool
       : (recPoolForContext(ctx).lite || []);
     pool = filterLegacyStructureRecs(pool, ctx);
-    if (pool.length < 4) {
+    if (pool.length < 2) {
       var freshPool = filterLegacyStructureRecs(recPoolForContext(ctx).lite || [], ctx);
       freshPool.forEach(function (c) {
-        if (pool.length >= 4 || pool.some(function (x) { return x.id === c.id; })) return;
+        if (pool.length >= 2 || pool.some(function (x) { return x.id === c.id; })) return;
         pool.push(c);
       });
     }
     if (!pool.length) return;
+    pool = pool.slice(0, 2);
     lastLitePool = pool.slice();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
     /* S1/hover 与 S2 同形态：短标题 + 类型色，无分类字 */
