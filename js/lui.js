@@ -588,6 +588,15 @@
       return { lite: legacy.slice(0, 3), full: legacy };
     }
     var shape = ctx.shape || (ctx.headerLike ? 'header_with_body' : (ctx.emptyRatio >= 0.75 ? 'empty_block' : 'data_block'));
+    /* 圈选推荐只保留中高确定性场景；低确定性返回空池，由调用方保留 AI 图标。 */
+    var numericCertain = ctx.numCount >= 2 && ctx.textCount === 0 && ctx.emptyRatio <= 0.1 &&
+      shape !== 'empty_block' && shape !== 'header_only' && shape !== 'header_sparse';
+    var textSignal = /[A-Za-z]/.test(String(ctx.text || '')) || !!ctx.canExtract || !!ctx.canSplit;
+    var mediumCertain = !!ctx.canExtract || !!ctx.canSplit || textSignal ||
+      shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse';
+    if (!numericCertain && !mediumCertain) {
+      return { lite: [], full: [], shape: shape };
+    }
     var ids = liteIdsForShape(shape, ctx);
     var seenIntent = {};
     var selected = [];
@@ -850,10 +859,9 @@
       var rangeKey = 'cells:' + etCtx.a1;
       if (m.etAiSentKey === rangeKey) return; // 当前选区已发送：入口隐藏，直到选区变化
       /* 高确定性数字选区：直接展示计算结果，不要求用户先点“求和”。 */
-      var directCalc = (etCtx.shape === 'numeric_col' || etCtx.shape === 'whole_col' ||
-        etCtx.shape === 'single_row' || etCtx.shape === 'whole_row' ||
-        etCtx.shape === 'data_block_num') &&
-        etCtx.numCount >= 2 && etCtx.textCount === 0 && etCtx.emptyRatio <= 0.1;
+      var directCalc = etCtx.numCount >= 2 && etCtx.textCount === 0 &&
+        etCtx.emptyRatio <= 0.1 && etCtx.shape !== 'empty_block' &&
+        etCtx.shape !== 'header_only' && etCtx.shape !== 'header_sparse';
       if (directCalc && m.etCalcShownKey !== rangeKey) {
         m.etCalcShownKey = rangeKey;
         showLayerTask(etCtx, { id: 'sum', title: '求和', layer: 'L1', intent: 'ask_calc' });
@@ -1242,7 +1250,11 @@
         pool.push(c);
       });
     }
-    if (!pool.length) return;
+    if (!pool.length) {
+      /* 低确定性场景：推荐条不出现，恢复为 AI 图标入口。 */
+      if (tblBtnEl) tblBtnEl.style.display = '';
+      return;
+    }
     pool = pool.slice(0, 2);
     lastLitePool = pool.slice();
     if (tblBtnEl) tblBtnEl.style.display = 'none';
