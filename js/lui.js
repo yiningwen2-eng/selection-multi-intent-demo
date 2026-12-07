@@ -859,9 +859,17 @@
       var rangeKey = 'cells:' + etCtx.a1;
       if (m.etAiSentKey === rangeKey) return; // 当前选区已发送：入口隐藏，直到选区变化
       /* 高确定性数字选区：直接展示计算结果，不要求用户先点“求和”。 */
-      var directCalc = etCtx.numCount >= 2 && etCtx.textCount === 0 &&
+      /* 直接基于当前选区真实单元格复核，避免上下文统计被整列/表头信号污染。 */
+      var liveEntries = etCtx.cellEntries || [];
+      var liveNumeric = liveEntries.filter(function (entry) {
+        return /^-?(?:\d+\.?\d*|\.\d+)$/.test(String(entry.text || '').trim());
+      });
+      var liveDirectCalc = liveEntries.length >= 2 &&
+        liveNumeric.length === liveEntries.length &&
+        liveEntries.length === (rng.r2 - rng.r1 + 1) * (rng.c2 - rng.c1 + 1);
+      var directCalc = liveDirectCalc || (etCtx.numCount >= 2 && etCtx.textCount === 0 &&
         etCtx.emptyRatio <= 0.1 && etCtx.shape !== 'empty_block' &&
-        etCtx.shape !== 'header_only' && etCtx.shape !== 'header_sparse';
+        etCtx.shape !== 'header_only' && etCtx.shape !== 'header_sparse');
       if (directCalc && m.etCalcShownKey !== rangeKey) {
         m.etCalcShownKey = rangeKey;
         showLayerTask(etCtx, { id: 'sum', title: '求和', layer: 'L1', intent: 'ask_calc' });
