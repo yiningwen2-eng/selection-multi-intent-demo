@@ -1018,6 +1018,8 @@ button.lui-lite-expand:hover,
   grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
   margin-bottom: 4px; color: var(--kd-color-text-tertiary); font-size: 11px;
 }
+.lui-task-date-head span:first-child { grid-column: 1; }
+.lui-task-date-head span:last-child { grid-column: 3; }
 .lui-task-compare + .lui-task-compare { margin-top: 5px; }
 .lui-task-compare span {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

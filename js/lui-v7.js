@@ -211,6 +211,49 @@
       /^\d{1,2}月\d{1,2}日?$/.test(s);
   }
 
+  function dateFormatSignature(value) {
+    var s = String(value || '').trim();
+    if (/^\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}$/.test(s)) return 'ymd-separator';
+    if (/^\d{4}年\d{1,2}月\d{1,2}日?$/.test(s)) return 'ymd-cn';
+    if (/^\d{1,2}月\d{1,2}日?$/.test(s)) return 'md-cn';
+    return '';
+  }
+
+  function isIdentifierLike(value) {
+    var s = String(value || '').trim();
+    return /^[A-Z]{1,5}[-_]\d[\w-]*$/i.test(s) ||
+      /^(?:INV|FY|PO|SKU|ID)[-_]?\d[\w-]*$/i.test(s) ||
+      /^\+?\d[\d\s-]{6,}$/.test(s) ||
+      /^https?:\/\//i.test(s) ||
+      /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
+  }
+
+  function isForeignSentence(value) {
+    var s = String(value || '').trim();
+    if (!s || isIdentifierLike(s)) return false;
+    var words = s.match(/[A-Za-z]{2,}/g) || [];
+    return words.length >= 2 && /\s/.test(s);
+  }
+
+  function hasExactDuplicate(values) {
+    var seen = {};
+    return values.some(function (value) {
+      if (!value) return false;
+      if (seen[value]) return true;
+      seen[value] = true;
+      return false;
+    });
+  }
+
+  function formatSignal(values) {
+    var money = values.filter(function (value) { return /[¥￥$€]|元/.test(value); }).length;
+    var percent = values.filter(function (value) { return /%$/.test(value); }).length;
+    return {
+      money: money >= 2 && money < values.length,
+      percent: percent >= 2 && percent < values.length
+    };
+  }
+
   function clearableExtractCue(value) {
     return /(?:邮箱|邮件|email|电话|手机|网址|链接|编号|订单号|工号)\s*[:：]/i.test(String(value || ''));
   }
@@ -232,10 +275,16 @@
       return /^-?(?:\d+\.?\d*|\.\d+)$/.test(value);
     });
     if (numericOnly) return { id: 'sum', title: '求和', layer: 'L1', intent: 'ask_calc' };
-    if (values.every(dateLikeText)) return { id: 'date_format', title: '统一日期格式', layer: 'L1', intent: 'edit_date_format' };
+    if (values.every(dateLikeText)) {
+      var dateFormats = {};
+      values.forEach(function (value) { dateFormats[dateFormatSignature(value)] = true; });
+      if (Object.keys(dateFormats).length > 1) {
+        return { id: 'date_format', title: '统一日期格式', layer: 'L1', intent: 'edit_date_format' };
+      }
+    }
     /* 外文整列是本期默认翻译方向；混合语言不自动出翻译结果。 */
     if (values.every(function (value) {
-      return /[A-Za-z]/.test(value) && !/[\u4e00-\u9fa5]/.test(value);
+      return isForeignSentence(value) && !/[\u4e00-\u9fa5]/.test(value);
     })) {
       return { id: 'translate_zh', title: '翻译成中文', layer: 'L1', intent: 'translate_to_zh' };
     }
@@ -253,6 +302,7 @@
     chart: { title: '生成图表', contentType: 'instruction', prompt: '根据选中数据生成一张图表，放在选区附近。' },
     fill: { title: '填表明细', contentType: 'fill', prompt: '把粘贴内容或上传文件按选中表头自动对齐列名，填入表头下方空白明细区，表头保持不变。' },
     fill_down: { title: '向下填充', contentType: 'fill', prompt: '按上方已有内容的规律，向下填满选中区域内的空白单元格。' },
+    seq_fill: { title: '序列填充', contentType: 'fill', prompt: '按选中区域已有的数字或日期规律继续填充序列。' },
     rename_hdr: { title: '改表头', contentType: 'instruction', prompt: '把选中表头改成更短、更好懂的名称，不改变各列原有含义。' },
     freeze: { title: '冻结首行', contentType: 'format', prompt: '冻结选中表头所在行，向下滚动时表头始终可见。' },
     header_style: { title: '强调表头', contentType: 'style', prompt: '把选中表头加粗并加上底色，下方数据样式保持不变。' },
@@ -261,6 +311,8 @@
     fill_blank: { title: '填空值', contentType: 'fill', prompt: '为选中列的空白单元格补上合理内容，优先沿用上方同类值。' },
     highlight: { title: '条件高亮', contentType: 'format', prompt: '在选中列里高亮异常值和较大的数值，方便一眼看出重点。' },
     col_sum: { title: '本列汇总', contentType: 'instruction', prompt: '在选中列下方写出合计、平均值和计数。' },
+    money_format: { title: '统一金额格式', contentType: 'format', prompt: '统一选中区域的金额格式，保留数值含义不变。' },
+    percent_format: { title: '统一百分比格式', contentType: 'format', prompt: '统一选中区域的百分比格式，保留数值含义不变。' },
     insert_row: { title: '插同类行', contentType: 'instruction', prompt: '在选中行下方插入一行，列结构与本行相同，内容先留空。' },
     del_empty: { title: '删空行', contentType: 'instruction', prompt: '删除选中范围内的空白行，只保留有内容的行。' },
     row_to_col: { title: '行转列', contentType: 'instruction', prompt: '把选中行的内容转成一列字段列表。' },
@@ -640,23 +692,50 @@
     var values = entries.map(function (entry) { return String(entry.text || '').trim(); }).filter(Boolean);
     var allDate = values.length >= 2 && values.every(dateLikeText);
     var allForeign = values.length >= 2 && values.every(function (value) {
-      return /[A-Za-z]/.test(value) && !/[\u4e00-\u9fa5]/.test(value);
+      return isForeignSentence(value) && !/[\u4e00-\u9fa5]/.test(value);
     });
+    var hasDuplicate = hasExactDuplicate(values);
+    var duplicateText = hasDuplicate && (ctx.cols === 1 || shape === 'text_col') && ctx.numCount < ctx.textCount;
+    var formatHints = formatSignal(values);
+    var sequenceCue = values.length >= 2 && ctx.emptyRatio > 0 &&
+      (values.every(function (value) { return /^-?(?:\d+\.?\d*|\.\d+)$/.test(value); }) ||
+       values.every(dateLikeText));
+    var columnLike = (shape === 'whole_col' || shape === 'numeric_col' || shape === 'text_col') &&
+      values.length >= 3;
+    var tableLike = ctx.rows >= 3 && ctx.cols >= 2 &&
+      (ctx.hasHeader || ctx.headerLike || (ctx.cols >= 3 && ctx.numCount >= 2 && ctx.textCount >= 2));
     var hasDelimiter = values.length >= 2 && values.every(function (value) {
       return /[,，|｜/;；]/.test(value) && value.split(/[,，|｜/;；]/).filter(function (x) { return String(x).trim(); }).length >= 2;
     });
     var clearExtract = hasExtractCue(ctx);
     var structural = shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse' ||
-      hasDelimiter || clearExtract || allDate || allForeign ||
+      hasDelimiter || clearExtract || allDate || allForeign || duplicateText ||
       (shape === 'formula_block' && ctx.numCount >= 1) ||
-      (shape === 'header_with_body' && ctx.emptyRatio >= 0.35);
+      (shape === 'header_with_body' && ctx.emptyRatio >= 0.35) ||
+      tableLike || formatHints.money || formatHints.percent || sequenceCue ||
+      columnLike ||
+      (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row');
     if (!structural) return { lite: [], full: [], shape: shape };
     var ids = liteIdsForShape(shape, ctx);
-    if (allDate) ids = ['date_format'];
+    if (allDate) {
+      var dateFormats = {};
+      values.forEach(function (value) { dateFormats[dateFormatSignature(value)] = true; });
+      ids = Object.keys(dateFormats).length > 1
+        ? ['date_format']
+        : (sequenceCue ? ['seq_fill', 'tidy'] : []);
+    }
     else if (allForeign) ids = ['translate_zh'];
     else if (hasDelimiter) ids = ['split', 'tidy'];
     else if (clearExtract) ids = ['extract', 'tidy'];
+    else if (duplicateText) ids = ['dedupe', 'tidy'];
+    else if (formatHints.money) ids = ['money_format', 'tidy'];
+    else if (formatHints.percent) ids = ['percent_format', 'tidy'];
+    else if (sequenceCue) ids = ['seq_fill', 'tidy'];
     else if (shape === 'formula_block') ids = ['fill_down', 'check_fx'];
+    else if (columnLike && ctx.numCount > ctx.textCount) ids = ['col_sum', 'sort'];
+    else if (columnLike) ids = ['tidy', 'sort', 'beautify'];
+    else if (tableLike) ids = ['analyze', 'tidy', 'beautify', 'sort'];
+    else if (shape === 'whole_row' || shape === 'single_row' || shape === 'multi_row') ids = ['tidy', 'beautify', 'sort'];
     var seenIntent = {};
     var selected = [];
     var buildShape = shape === 'empty_block' || shape === 'header_only' || shape === 'header_sparse';
@@ -946,6 +1025,7 @@
         }
         lastLitePool = [];
         directResultCollapsed = false;
+        m.etDirectShownKey = null;
         m.etDirectResultKey = null;
         m.etDirectResultItem = null;
         m.etAiActiveRangeKey = rangeKey;
@@ -2067,10 +2147,6 @@
   function adoptRecItem(ctx, item, fromLite) {
     if (!item) return;
     item = resolveRecItem(item, ctx);
-    if (isSplitItem(item)) {
-      runSplitDirect(ctx);
-      return;
-    }
     if (showLayerTask(ctx, item)) return;
     placeRecIntoCanvasBar(ctx, item);
     if (previewVariant()) showPreviewForItem(ctx, item);
@@ -2333,8 +2409,8 @@
 
   function entryHoverCopy() {
     return {
-      title: '选中这块，AI 都能帮你做',
-      desc: '填表、改样式、建同款表，也可以自己写要求'
+      title: 'AI 编辑',
+      desc: '选中区域后，用一句话告诉 AI 要做什么'
     };
   }
 
