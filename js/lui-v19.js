@@ -599,7 +599,7 @@
                 : ['analyze', 'sort_filter', 'tidy', 'beautify'])
               : (ctx.dupLikely
                 ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-                : ['translate', 'analyze', 'sort_filter', 'tidy']);
+                : ['translate', 'tidy', 'batch', 'beautify']);
           break;
         case 'text_col':
           ids = categoricalHeader
@@ -608,7 +608,7 @@
               : ['analyze', 'sort_filter', 'tidy', 'beautify'])
             : (ctx.dupLikely
               ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-              : ['translate', 'analyze', 'sort_filter', 'tidy']);
+              : ['translate', 'tidy', 'batch', 'beautify']);
           break;
         case 'whole_row':
         case 'single_row':
@@ -628,7 +628,7 @@
               : ['analyze', 'sort_filter', 'tidy', 'beautify'])
             : (ctx.dupLikely
               ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-              : ['translate', 'analyze', 'sort_filter', 'tidy']);
+              : ['translate', 'tidy', 'batch', 'beautify']);
           break;
         case 'data_block_mixed':
           ids = ['sum', 'tidy', 'beautify', 'sort']; break;
@@ -995,8 +995,8 @@
   function chipsForContext(ctx) {
     function fallbackChips() {
       var ids = ctx && ctx.shape === 'formula_block'
-        ? ['tidy', 'fill_down', 'sort_filter', 'batch']
-        : ['tidy', 'sort_filter', 'analyze', 'batch'];
+        ? ['tidy', 'fill_down', 'beautify', 'batch']
+        : ['tidy', 'batch', 'beautify', 'analyze'];
       return ids.map(function (id) { return shortCmd(id, ctx); }).filter(Boolean);
     }
     function normalize(items) {
@@ -1025,6 +1025,9 @@
         return id === 'translate' || id === 'translate_zh' || id === 'translate_en';
       }
       if (directId === 'sum') return id === 'avg';
+      if (directId === 'date_format') {
+        return id === 'date_format' || id === 'translate' || id === 'translate_zh' || id === 'translate_en';
+      }
       return id === directId;
     }
 
@@ -1062,11 +1065,14 @@
     }
     addModelItems(active);
     if (hasActiveRecommendation) {
-      /* liteIdsForShape 是同一模型规则的扩展候选，不是固定兜底文案。 */
+      /* liteIdsForShape 只提供方案内任务大类的特征候选。 */
       addModelItems(shortCmds(liteIdsForShape(ctx.shape, ctx), ctx));
     }
-    if (!hasActiveRecommendation) return fallbackChips().slice(0, 4);
-    if (candidates.length < 4) addModelItems(fallbackChips());
+    if (!hasActiveRecommendation) return fallbackChips();
+    if (candidates.length < 4) {
+      /* 候选不足时只用方案内固定指令补齐，不新增任务大类。 */
+      addModelItems(fallbackChips());
+    }
     return normalize(candidates.slice(0, 4));
   }
 
