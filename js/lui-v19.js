@@ -584,16 +584,6 @@
     } else {
       var header = headerTextForSelection(ctx);
       var categoricalHeader = /状态|科目|部门|城市|类别|类型|等级|标签|名称/.test(header);
-      var foreignCue = false;
-      if (ctx.cols === 1) {
-        var languageEntries = liveCellEntries(ctx).filter(function (entry) {
-          return !(ctx.hasHeader && entry.r === ctx.range.r1);
-        }).map(function (entry) {
-          return String(entry.text || '').trim();
-        }).filter(Boolean);
-        foreignCue = languageEntries.length >= 2 &&
-          languageEntries.every(function (value) { return isForeignSentence(value); });
-      }
       switch (shape) {
         case 'header_with_body':
           ids = emptyish
@@ -609,7 +599,7 @@
                 : ['analyze', 'sort_filter', 'tidy', 'beautify'])
               : (ctx.dupLikely
                 ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-                : (foreignCue ? ['translate'] : ['tidy']));
+                : ['translate', 'analyze', 'sort_filter', 'tidy']);
           break;
         case 'text_col':
           ids = categoricalHeader
@@ -618,7 +608,7 @@
               : ['analyze', 'sort_filter', 'tidy', 'beautify'])
             : (ctx.dupLikely
               ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-              : (foreignCue ? ['translate'] : ['tidy']));
+              : ['translate', 'analyze', 'sort_filter', 'tidy']);
           break;
         case 'whole_row':
         case 'single_row':
@@ -638,7 +628,7 @@
               : ['analyze', 'sort_filter', 'tidy', 'beautify'])
             : (ctx.dupLikely
               ? ['dedupe', 'tidy', 'sort_filter', 'batch']
-              : (foreignCue ? ['translate'] : ['tidy']));
+              : ['translate', 'analyze', 'sort_filter', 'tidy']);
           break;
         case 'data_block_mixed':
           ids = ['sum', 'tidy', 'beautify', 'sort']; break;
@@ -1005,8 +995,8 @@
   function chipsForContext(ctx) {
     function fallbackChips() {
       var ids = ctx && ctx.shape === 'formula_block'
-        ? ['tidy', 'fill_down', 'beautify']
-        : ['tidy', 'beautify', 'analyze'];
+        ? ['tidy', 'fill_down', 'sort_filter', 'batch']
+        : ['tidy', 'sort_filter', 'analyze', 'batch'];
       return ids.map(function (id) { return shortCmd(id, ctx); }).filter(Boolean);
     }
     function normalize(items) {
@@ -1075,7 +1065,8 @@
       /* liteIdsForShape 是同一模型规则的扩展候选，不是固定兜底文案。 */
       addModelItems(shortCmds(liteIdsForShape(ctx.shape, ctx), ctx));
     }
-    if (!hasActiveRecommendation) return fallbackChips();
+    if (!hasActiveRecommendation) return fallbackChips().slice(0, 4);
+    if (candidates.length < 4) addModelItems(fallbackChips());
     return normalize(candidates.slice(0, 4));
   }
 
