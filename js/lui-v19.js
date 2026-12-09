@@ -2622,7 +2622,7 @@
 
   function entryHoverCopy() {
     return {
-      title: 'AI 编辑',
+      title: 'AI区选',
       desc: '选中区域后，用一句话告诉 AI 要做什么'
     };
   }
