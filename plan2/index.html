@@ -1,0 +1,163 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-platform="web">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>选区多意图推荐 · 方案二 Demo</title>
+<!-- kd tokens（原样复制，勿改） -->
+<link rel="stylesheet" href="css/tokens.css">
+<!-- ribbon 复用样式（抽取自 wps-ribbon/previews，原样保留） -->
+<link rel="stylesheet" href="css/ribbon.css">
+<!-- 页面样式 -->
+<link rel="stylesheet" href="css/app.css?v=20261207-v5">
+<!-- 灵犀侧边栏样式 -->
+<link rel="stylesheet" href="css/agent.css?v=20261207-v5">
+<!-- 文内 LUI 样式（划词菜单 / 输入框 / 过程面板 / 决策条） -->
+  <link rel="stylesheet" href="css/lui-v19.css">
+  <style>
+    /* 文档流顶条：占高度、不 fixed，不盖菜单/画布 */
+    body{display:flex;flex-direction:column}
+    #view-home,#view-editor{flex:1;min-height:0;height:auto!important}
+    .demo-guide{
+      flex:0 0 auto;position:relative;z-index:1;
+      display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+      padding:4px 12px;margin:0;max-width:none;width:100%;box-sizing:border-box;
+      background:var(--kd-color-background-frame, #f0f1f2);
+      color:var(--kd-color-text-secondary, #5f6368);
+      border:0;border-bottom:1px solid var(--kd-color-line-light, #e5e7eb);
+      border-radius:0;
+      font:12px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      box-shadow:none;
+    }
+    .demo-guide b{
+      display:inline;margin:0;font-size:12px;font-weight:600;white-space:nowrap;
+      color:var(--kd-color-text-primary, #1f2329);
+    }
+    .demo-guide label{display:inline-flex;align-items:center;gap:6px;margin:0;color:inherit;white-space:nowrap}
+    .demo-guide select{
+      width:auto;min-width:180px;max-width:260px;height:24px;border-radius:4px;
+      border:1px solid var(--kd-color-line-regular, #d0d3d9);
+      background:var(--kd-color-fill-base, #fff);
+      color:var(--kd-color-text-primary, #1f2329);
+      padding:0 6px;font-size:12px;
+    }
+    .demo-guide .var-desc{flex:1;min-width:160px;margin:0;color:var(--kd-color-text-tertiary, #8a8f99);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .demo-guide details{margin-left:auto}
+    .demo-guide summary{
+      cursor:pointer;list-style:none;color:var(--kd-color-text-tertiary, #8a8f99);user-select:none;
+    }
+    .demo-guide summary::-webkit-details-marker{display:none}
+    .demo-guide .muted{
+      margin-top:4px;padding:6px 0 2px;max-width:720px;
+      color:var(--kd-color-text-tertiary, #8a8f99);white-space:normal;
+    }
+  </style>
+  <script>
+    (function () {
+      var h = location.hash || '';
+      var dwell = /(?:^|[&#])dwell=(\d+)/.exec(h);
+      var hold = /(?:^|[&#])hold=(\d+)/.exec(h);
+      var variant = /(?:^|[&#])v=(AP|[B-Da-d])/.exec(h);
+      if (dwell) window.DEMO_DWELL_MS = +dwell[1];
+      if (hold) window.DEMO_LITE_HOLD_MS = +hold[1];
+      if (variant) window.DEMO_VARIANT = variant[1].toUpperCase();
+      else {
+        try {
+          var stored = localStorage.getItem('lui_demo_variant');
+          if (stored) window.DEMO_VARIANT = stored;
+        } catch (e) {}
+      }
+      if (!window.DEMO_VARIANT) window.DEMO_VARIANT = 'A';
+    })();
+  </script>
+</head>
+<body>
+  <div class="demo-guide" id="demoGuide">
+    <b>选区多意图推荐 · 高确定性主路径</b>
+    <label>当前策略
+      <select id="demoVariant" aria-label="当前策略">
+        <option value="A">高确定性推荐</option>
+      </select>
+    </label>
+    <div class="var-desc" id="demoVariantDesc"></div>
+    <details>
+      <summary>试法说明</summary>
+      <div class="muted">
+        建议打开「客户拜访与费用台账.xlsx」体验：金额列直接展示计算结果；混合日期列预览统一为 YYYY-MM-DD；英文摘要翻译成中文；右侧“联系电话”区只保留 AI 入口，点击后在输入框说明提取对象和写入位置；重复城市推荐去重；稳定分隔文本只进入指令输入框，不直接改表。<br>
+        空白/仅表头机制：圈右侧独立空白区→新建表格；圈仅表头和空明细区→填表明细。完整主表、编号、混合联系信息、格式混用和复杂区域只显示 AI 角标。<br>
+        无法明确判断任务时只显示 AI 图标；角标最多 2 条，输入框最多 4 条。结果卡关闭后回到 AI 角标，再次点击进入输入框和兜底指令；输入框草稿在选区变化后保留。轻量任务在画布内完成，不跳侧栏载入选区。
+      </div>
+    </details>
+  </div>
+  <!-- 壳：顶部 doc tab 条（app.js 渲染） -->
+  <div id="doc-tab-bar"></div>
+
+  <!-- 主页视图（home.js 渲染） -->
+  <main id="view-home"></main>
+
+  <!-- 编辑器视图（editors.js 渲染，四组件共用此容器） -->
+  <main id="view-editor" hidden></main>
+
+  <!-- 弹窗挂载点（新建弹窗等） -->
+  <div id="modal-root"></div>
+
+  <script src="js/icons.js?v=20261003"></script>
+  <script src="js/mock-files-v14.js"></script>
+  <script src="js/mock/agent-scripts.js?v=202610"></script>
+  <script src="js/mock/lui-scripts.js"></script>
+  <script src="ribbons/wps.js"></script>
+  <script src="ribbons/et.js"></script>
+  <script src="ribbons/wpp.js"></script>
+  <script src="ribbons/pdf.js"></script>
+  <script src="js/agent.js?v=20261207-v5"></script>
+  <script src="js/ribbon-ladder.js"></script>
+  <script src="js/editors.js?v=20261207-v5"></script>
+  <script src="js/editor-api.js"></script>
+  <script>window.DEMO_DEFER_DIRECT=true;</script>
+  <script src="js/lui-v19.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/app-v20.js"></script>
+  <script>
+    (function () {
+      var DESCS = {
+        A: '高确定性场景才推荐；纯数字选区直接展示计算结果，其他推荐最多 2 条。'
+      };
+      var sel = document.getElementById('demoVariant');
+      var desc = document.getElementById('demoVariantDesc');
+      function syncDesc() {
+        var v = (sel.value || 'A').toUpperCase();
+        desc.textContent = DESCS[v] || '';
+      }
+      sel.value = (window.DEMO_VARIANT || 'A').toUpperCase();
+      syncDesc();
+      sel.addEventListener('change', function () {
+        var v = sel.value.toUpperCase();
+        window.DEMO_VARIANT = v;
+        syncDesc();
+        try {
+          var base = location.href.split('#')[0];
+          history.replaceState(null, '', base + '#v=' + v);
+        } catch (e) {}
+        if (window.LUI && LUI.setDemoVariant) LUI.setDemoVariant(v);
+      });
+    })();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

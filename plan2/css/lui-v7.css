@@ -1,0 +1,1096 @@
+/* lui.css — 文内 LUI 样式：划词浮动菜单 / 单行输入框+推荐 chips / 过程面板 / 决策条 / AI 改动高亮。
+   本期只接 wps 文字组件。动效原子类复用 agent.css：.ag-shimmer / .ag-dot / .ag-thinking-head / .ag-thinking-body。
+   所有颜色/字号/圆角/阴影走 tokens.css 的 --kd-* 变量（改这里也只准用变量）。 */
+
+/* ── 划词浮动工具栏：三行（格式 / 格式 / AI 行），对齐 docs/screenshots/划词菜单.png ── */
+.lui-menu {
+  position: fixed; z-index: var(--kd-z-index-popover);
+  display: flex; flex-direction: column;
+  padding: 2px 0;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-large);
+  box-shadow: var(--kd-box-shadow-large);
+}
+.lui-menu-row { display: flex; align-items: center; gap: 2px; padding: 3px 8px; }
+/* 仅 AI 行上方保留分隔线（格式两行之间不加线） */
+.lui-menu-row-ai { border-top: 1px solid var(--kd-color-line-light); }
+/* AI 行：编辑入口贴左，分割线紧跟按钮，快捷能力胶囊组整体右对齐 */
+.lui-menu-row-ai .lui-ai-btn + .lui-menu-sep { margin-right: auto; }
+/* 行内竖分隔线 */
+.lui-menu-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--kd-color-line-regular); }
+/* 格式图标按钮（仅视觉；B/I/U 由 lui.js 接 execCommand 真做） */
+.lui-menu-fmt {
+  min-width: 24px; height: 24px; padding: 0 2px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  cursor: pointer; user-select: none;
+  color: var(--kd-color-icon-primary);
+  border-radius: var(--kd-border-radius-small);
+}
+.lui-menu-fmt:hover { background: var(--kd-color-state-hover); }
+.lui-menu-fmt svg { display: block; }
+.lui-menu-fmt .lui-caret { display: inline-flex; color: var(--kd-color-icon-tertiary); }
+.lui-menu-fmt .lui-caret svg { display: block; }
+/* 字体/字号静态下拉（仅视觉） */
+.lui-menu-dd {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; cursor: pointer; user-select: none; white-space: nowrap;
+  font-size: var(--kd-font-size-sub-base);
+  color: var(--kd-color-text-primary);
+  border: 1px solid var(--kd-color-line-regular);
+  border-radius: var(--kd-border-radius-small);
+}
+.lui-menu-dd:hover { background: var(--kd-color-state-hover); }
+.lui-menu-dd svg { display: block; }
+/* AI 行（第三行）：首项「编辑」入口（灵犀 logo，无底，与右侧浅灰功能胶囊区分，PRD 4.1），快捷能力直执行 */
+.lui-ai-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 8px; cursor: pointer; user-select: none; white-space: nowrap;
+  border: none; background: transparent; font-family: inherit;
+  font-size: var(--kd-font-size-base);
+  color: var(--kd-color-text-primary); /* 低饱和：和菜单项同色系，靠笔形 icon 识别 */
+  border-radius: var(--kd-border-radius-small);
+}
+.lui-ai-btn:hover { background: var(--kd-color-state-hover); }
+.lui-ai-btn svg { display: block; }
+/* 编辑按钮右侧分割线：与 hover 框边缘留出间隙（行内 gap 2px + 左 margin 2px = 4px），右留空隙隔开功能胶囊 */
+.lui-ai-btn + .lui-menu-sep { margin-left: 2px; margin-right: 8px; }
+
+/* 灵犀 logo 眨眼（AI 编辑入口 hover 时触发，mascot/ribbon 不受影响）：
+   眼睛是 lingxi_logo_m 里包了 .lx-eye 的两个黑色 path，scaleY 压扁再弹回模拟眨眼 */
+.lx-eye { transform-box: fill-box; transform-origin: center; }
+.lui-ai-btn:hover svg .lx-eye,
+.wpp-thumb-ai:hover svg .lx-eye,
+.pdf-thumb-ai:hover svg .lx-eye { animation: lx-blink 0.5s ease; }
+@keyframes lx-blink {
+  0%, 100% { transform: scaleY(1); }
+  25% { transform: scaleY(0.08); }
+  45% { transform: scaleY(1); }
+}
+.lui-menu-item {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px 8px; cursor: pointer; user-select: none;
+  font-size: var(--kd-font-size-sub-base);
+  color: var(--kd-color-text-primary);
+  background: var(--kd-color-fill-regular); /* 淡灰底：与无底的「编辑」入口区分（快捷能力胶囊） */
+  border-radius: var(--kd-border-radius-extra-large);
+}
+/* 最右侧 more（三个点）：圆形圈，不走胶囊样式 */
+.lui-menu-item[data-more] {
+  width: 22px; height: 22px; padding: 0;
+  justify-content: center;
+  background: var(--kd-color-fill-regular);
+  border-radius: var(--kd-border-radius-circle);
+}
+.lui-menu-item:hover {
+  /* 浅灰底上叠加 hover 加深（直接用 state-hover 覆盖会把底变浅） */
+  box-shadow: inset 0 0 0 100px var(--kd-color-state-hover);
+}
+.lui-menu-item svg { display: block; }
+
+/* 图片对象悬浮菜单（对象上方）：首项 AI编辑 + 原生操作图标（视觉） */
+.lui-obj-menu {
+  position: fixed; z-index: var(--kd-z-index-popover);
+  display: flex; align-items: center; gap: 2px;
+  padding: 4px 8px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-large);
+  box-shadow: var(--kd-box-shadow-large);
+}
+.lui-et-chart-menu { gap: 4px; }
+.lui-et-chart-menu .lui-ai-btn { flex-shrink: 0; }
+.lui-et-chart-tool {
+  min-width: 28px; width: auto; padding: 0 4px;
+  border: none; background: transparent; font-family: inherit;
+}
+.lui-et-chart-tool .lui-caret { margin-left: 2px; }
+/* 表格区选小按钮：选区右下角外侧（现网图1） */
+.lui-tbl-btn {
+  position: fixed; z-index: var(--kd-z-index-popover);
+  padding: 1px 4px; /* 小胶囊：只比 hover 态大一圈，不抢视觉 */
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-middle);
+  box-shadow: var(--kd-box-shadow-middle);
+}
+.lui-tbl-btn .lui-ai-btn { padding: 2px 4px; font-size: var(--kd-font-size-small); }
+.lui-tbl-btn.lui-et-tbl-btn { padding: 0; }
+.lui-tbl-btn .lui-et-entry {
+  width: 28px; height: 28px; padding: 0;
+  justify-content: center;
+}
+
+/* 表格 10 月入口 hovertip + 设置二级菜单 */
+.lui-entry-tip {
+  position: fixed; z-index: var(--kd-z-index-tip);
+  width: 240px; box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-large);
+  box-shadow: var(--kd-box-shadow-large);
+  color: var(--kd-color-text-primary);
+}
+.lui-entry-tip-title { font-size: var(--kd-font-size-sub-base); font-weight: var(--kd-font-weight-bold); }
+.lui-entry-tip-desc { margin-top: 4px; font-size: var(--kd-font-size-small); color: var(--kd-color-text-secondary); }
+.lui-setting-popover { width: 216px; padding: 8px; font-size: var(--kd-font-size-sub-base); }
+.lui-setting-popover-close {
+  display: flex; align-items: center; width: 100%; height: 28px; padding: 0 4px;
+  border: none; background: transparent; border-radius: var(--kd-border-radius-small);
+  font: inherit; color: var(--kd-color-text-primary); cursor: pointer; text-align: left;
+}
+.lui-setting-popover-close:hover { background: var(--kd-color-state-hover); }
+.lui-setting-popover .lui-entry-tip-sep { margin: 4px 0; }
+.lui-setting-popover-help { padding: 0 4px; line-height: var(--kd-line-height-base); color: var(--kd-color-text-secondary); }
+.lui-setting-popover-help button {
+  padding: 0; border: none; background: transparent; font: inherit;
+  color: var(--kd-color-text-public); cursor: pointer;
+}
+.lui-setting-popover-close:focus-visible, .lui-setting-popover-help button:focus-visible {
+  outline: 1px solid var(--kd-color-line-public); outline-offset: 2px;
+}
+.lui-entry-tip-sep { height: 1px; margin: 8px 0; background: var(--kd-color-line-light); }
+.lui-entry-setting {
+  position: relative; display: flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 4px;
+  border-radius: var(--kd-border-radius-small);
+  font-size: var(--kd-font-size-sub-base); cursor: default;
+}
+.lui-entry-setting:hover { background: var(--kd-color-state-hover); }
+.lui-entry-setting > svg:last-of-type { margin-left: auto; }
+.lui-entry-submenu {
+  display: none; position: absolute; left: calc(100% + 8px); top: -8px;
+  width: 216px; box-sizing: border-box; padding: 8px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-large);
+  box-shadow: var(--kd-box-shadow-large);
+  font-size: var(--kd-font-size-small); color: var(--kd-color-text-tertiary);
+}
+.lui-entry-setting:hover .lui-entry-submenu { display: block; }
+.lui-entry-submenu button {
+  border: none; background: transparent; padding: 4px; font: inherit;
+  color: var(--kd-color-text-primary); cursor: pointer;
+}
+.lui-entry-submenu span button { padding: 0; color: var(--kd-color-text-public); }
+
+/* WPS AI 设置页 mock：用于关闭后的恢复入口与快捷键独立开关 */
+.lui-et-settings {
+  position: fixed; z-index: var(--kd-z-index-dialog); right: 24px; top: 80px;
+  width: 320px; box-sizing: border-box; padding: 12px 16px 16px;
+  background: var(--kd-color-background-plate);
+  border: 1px solid var(--kd-color-line-regular);
+  border-radius: var(--kd-border-radius-extra-large);
+  box-shadow: var(--kd-box-shadow-extra-large);
+}
+.lui-et-settings-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--kd-font-size-base); font-weight: var(--kd-font-weight-bold); }
+.lui-et-settings-head button, .lui-bar-settings {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: none; background: transparent;
+  color: var(--kd-color-icon-secondary); cursor: pointer; border-radius: var(--kd-border-radius-small);
+}
+.lui-et-settings-head button:hover, .lui-bar-settings:hover { background: var(--kd-color-state-hover); }
+.lui-et-settings-subtitle { margin-top: 16px; font-size: var(--kd-font-size-sub-base); font-weight: var(--kd-font-weight-bold); }
+.lui-et-setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-top: 8px; padding: 8px 12px;
+  background: var(--kd-color-fill-base); border-radius: var(--kd-border-radius-large);
+}
+.lui-et-setting-row span { min-width: 0; display: flex; flex-direction: column; }
+.lui-et-setting-row b { font-size: var(--kd-font-size-sub-base); font-weight: var(--kd-font-weight-regular); color: var(--kd-color-text-primary); }
+.lui-et-setting-row small { margin-top: 4px; font-size: var(--kd-font-size-small); color: var(--kd-color-text-tertiary); }
+.lui-setting-switch {
+  position: relative; width: 32px; height: 18px; flex-shrink: 0;
+  padding: 0; border: none; border-radius: var(--kd-border-radius-circle);
+  background: var(--kd-color-fill-heavy); cursor: pointer;
+}
+.lui-setting-switch i {
+  position: absolute; left: 2px; top: 2px; width: 14px; height: 14px;
+  border-radius: var(--kd-border-radius-circle); background: var(--kd-color-fill-base);
+  transition: transform var(--kd-time-fast) var(--kd-easing-ease);
+}
+.lui-setting-switch.is-on { background: var(--kd-color-public-normal); }
+.lui-setting-switch.is-on i { transform: translateX(14px); }
+
+/* ── 单行 LUI 输入框（视觉参照 agent.css .ag-input-card，单行胶囊形态） ── */
+.lui-bar { position: fixed; z-index: var(--kd-z-index-popover); width: 520px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+/* S2 推荐与 S1 同形态；左侧留 logo 槽，chip 与 S1 水平对齐 */
+.lui-bar-et-entry .lui-chips-row {
+  width: 100%; justify-content: flex-start;
+  padding-left: 36px; box-sizing: border-box;
+  margin: 0 0 8px;
+}
+.lui-bar-card {
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 8px 12px;
+  background: var(--kd-color-fill-base);
+  border: 1px solid var(--kd-color-line-regular);
+  border-radius: 24px; /* 多行时不再强行正圆胶囊，避免裁切 */
+  box-shadow: var(--kd-box-shadow-large);
+}
+/* 现网 +：附件/云文档入口 */
+.lui-bar-plus-wrap { position: relative; flex-shrink: 0; align-self: center; }
+.lui-bar-plus {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--kd-color-icon-secondary, #6b7280);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.lui-bar-plus:hover { background: var(--kd-color-state-hover, #f3f4f6); color: var(--kd-color-icon-primary, #111); }
+.lui-bar-plus-menu {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 3;
+  min-width: 160px; padding: 4px; border-radius: 8px;
+  background: #fff; border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+}
+.lui-bar-plus-menu button {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  padding: 8px 10px; border-radius: 6px; font-size: 12px; color: #1f2937; cursor: pointer;
+}
+.lui-bar-plus-menu button:hover { background: #edf4ff; }
+.lui-bar-send[hidden] { display: none !important; }
+/* 补充要求形态：最左返回按钮（回决策条） */
+.lui-bar-back {
+  width: 24px; height: 24px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; padding: 0; cursor: pointer;
+  border-radius: var(--kd-border-radius-circle);
+  background: transparent;
+  color: var(--kd-color-icon-secondary);
+}
+.lui-bar-back:hover { background: var(--kd-color-state-hover); }
+.lui-bar-back svg { display: block; }
+.lui-bar-input {
+  flex: 1; min-width: 0; min-height: 22px; max-height: 120px;
+  border: none; outline: none; background: transparent; font-family: inherit;
+  font-size: var(--kd-font-size-base);
+  line-height: 1.45; resize: none;
+  color: var(--kd-color-text-primary);
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+.lui-bar-input::placeholder { color: var(--kd-color-text-tertiary); white-space: nowrap; }
+/* 发送按钮：深色圆形 + 白色纸飞机（同 .ag-send） */
+.lui-bar-send {
+  width: 24px; height: 24px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; padding: 0; cursor: pointer;
+  border-radius: var(--kd-border-radius-circle);
+  background: var(--kd-color-text-primary);
+  --kd-color-icon-primary: var(--kd-color-icon-white);
+}
+.lui-bar-send svg { display: block; }
+.lui-bar-send:disabled { opacity: var(--kd-opacity-disabled); cursor: default; }
+
+/* 推荐 chips：与 S1 .lui-lite-item.is-short 同文案、同配色 */
+.lui-chips-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 8px; }
+.lui-chips { position: relative; display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.lui-chip-list { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.lui-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px; cursor: pointer; user-select: none;
+  border: none; font-family: "PingFang SC","Microsoft YaHei",sans-serif; white-space: nowrap;
+  font-size: 12px; line-height: 1; font-weight: 500; letter-spacing: .02em;
+  color: #1a1d23;
+  background: #f7f8fa;
+  border-radius: 999px;
+  box-shadow: none;
+  max-width: none;
+}
+.lui-chip[data-type="instruction"] { color: #1e3a5f; background: #eef3fb; }
+.lui-chip[data-type="style"],
+.lui-chip[data-type="format"] { color: #9a3412; background: #fff1e8; }
+.lui-chip[data-type="create_table"],
+.lui-chip[data-type="fill"] { color: #6b3fa0; background: #f3eefe; }
+.lui-chip[data-type="template"] { color: #0f766e; background: #e6f7f4; }
+.lui-chip:hover, .lui-chip.is-open { filter: brightness(.97); }
+.lui-chip-label { overflow: hidden; text-overflow: ellipsis; }
+
+/* icon 延展态：轻量推荐长条（与角标互斥，无输入框）
+   宽度随内容；锚在选区右下角外侧，禁止写死 520 把条甩到屏幕左侧 */
+.lui-lite-rec {
+  position: fixed; z-index: 10050;
+  display: flex; align-items: center; gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 16px));
+  padding: 4px 6px 4px 4px;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(20, 30, 50, .14);
+  opacity: 1;
+  transition: opacity .22s ease;
+  animation: lui-lite-in .22s ease-out;
+}
+@keyframes lui-lite-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.lui-lite-rec.is-fading-out {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
+.lui-tbl-btn.is-fading-in {
+  animation: lui-icon-in .24s ease-out;
+}
+@keyframes lui-icon-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.lui-lite-logo {
+  flex-shrink: 0; width: 28px; height: 28px; border: 0; border-radius: 999px;
+  background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  color: inherit;
+}
+.lui-lite-logo:hover { background: #f3f4f6; }
+.lui-lite-rec-items { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; flex: 1; }
+.lui-lite-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px 0 6px; border: 0; border-radius: 999px;
+  background: #f7f8fa; cursor: pointer; font: 12px/1 "PingFang SC","Microsoft YaHei",sans-serif;
+  color: #1a1d23; white-space: nowrap; max-width: 160px;
+}
+.lui-lite-item.is-short {
+  max-width: none; padding: 0 12px; font-weight: 500; letter-spacing: .02em;
+}
+.lui-lite-item.is-short[data-type="instruction"] { color: #1e3a5f; background: #eef3fb; }
+.lui-lite-item.is-short[data-type="style"],
+.lui-lite-item.is-short[data-type="format"] { color: #9a3412; background: #fff1e8; }
+.lui-lite-item.is-short[data-type="create_table"],
+.lui-lite-item.is-short[data-type="fill"] { color: #6b3fa0; background: #f3eefe; }
+.lui-lite-item.is-short[data-type="template"] { color: #0f766e; background: #e6f7f4; }
+.lui-lite-item:hover { background: #edf4ff; }
+.lui-lite-item.is-short:hover { filter: brightness(.97); }
+.lui-lite-type {
+  flex-shrink: 0; height: 18px; padding: 0 6px; border-radius: 9px;
+  font-size: 10px; line-height: 18px; color: #1e5fc7; background: #edf4ff;
+}
+.lui-lite-item[data-type="create_table"] .lui-lite-type,
+.lui-lite-item[data-type="fill"] .lui-lite-type { color: #6b3fa0; background: #f3eefe; }
+.lui-lite-item[data-type="template"] .lui-lite-type { color: #0f766e; background: #e6f7f4; }
+.lui-lite-item[data-type="style"] .lui-lite-type,
+.lui-lite-item[data-type="format"] .lui-lite-type { color: #9a3412; background: #fff1e8; }
+.lui-lite-label { overflow: hidden; text-overflow: ellipsis; }
+/* S1 展开：纯对话气泡图标，无「输入」文案 */
+button.lui-lite-expand,
+.lui-lite-expand {
+  flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 1px solid #c5d4f0 !important;
+  border-radius: 999px;
+  background: #eef3fc !important; color: #3b6cc7 !important;
+  font-size: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: none !important;
+}
+.lui-lite-expand-ico { display: block; flex-shrink: 0; color: inherit; }
+button.lui-lite-expand:hover,
+.lui-lite-expand:hover {
+  background: #e4ecfa !important; border-color: #a9bde8 !important; color: #2b5bb8 !important;
+}
+/* 完整态宽度跟 JS 锚点走，去掉写死 520 造成的视觉变短 */
+.lui-bar.lui-bar-et-entry { width: auto; min-width: 320px; }
+.lui-lite-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  z-index: 10060; display: none; padding: 8px 14px; border-radius: 999px;
+  background: rgba(17,24,39,.92); color: #fff; font-size: 12px;
+}
+.lui-lite-toast.show { display: block; }
+
+/* 完整态：常用指令轻量面板（仅置顶）+ 管理浮层 */
+.lui-bar-frequent-wrap {
+  position: relative; flex-shrink: 0; align-self: center;
+}
+.lui-bar-frequent {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: #f3f4f6; color: #374151; font-size: 12px; cursor: pointer;
+  white-space: nowrap;
+}
+.lui-bar-frequent:hover,
+.lui-bar-frequent-wrap.is-open .lui-bar-frequent { background: #e5e7eb; color: #111827; }
+/* 置顶 / 更多：同宽、贴同一底边；高度随内容，禁止固定大高度留白 */
+.lui-frequent-menu {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20;
+  box-sizing: border-box;
+  width: 240px; height: auto; max-height: min(420px, 62vh);
+  padding: 0; border-radius: 10px;
+  background: #fff; border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
+  overflow: hidden;
+}
+.lui-freq-pane {
+  box-sizing: border-box; width: 100%; height: auto;
+  padding: 6px; overflow: visible;
+  display: flex; flex-direction: column;
+}
+.lui-freq-pane[data-pane="manage"] {
+  padding: 0;
+  max-height: min(420px, 62vh);
+  overflow: hidden;
+}
+.lui-freq-pane[hidden] { display: none !important; }
+.lui-frequent-sec {
+  padding: 6px 8px 2px; font-size: 11px; color: #9ca3af;
+}
+.lui-frequent-empty {
+  padding: 6px 8px 10px; font-size: 12px; line-height: 1.45; color: #9ca3af;
+}
+.lui-frequent-item {
+  display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+  border: 0; background: transparent; border-radius: 6px;
+  padding: 7px 8px; font-size: 12px; color: #1f2937; cursor: pointer;
+}
+.lui-frequent-item-lab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lui-frequent-item:hover { background: #edf4ff; }
+.lui-frequent-more {
+  display: block; width: 100%; margin-top: 4px; padding: 8px;
+  border: 0; border-top: 1px solid #f3f4f6; border-radius: 0 0 6px 6px;
+  background: transparent; color: #2563eb; font-size: 12px; cursor: pointer; text-align: left;
+}
+.lui-frequent-more:hover { background: #eff6ff; }
+
+.lui-cmd-manage-hd {
+  display: flex; align-items: center; gap: 2px;
+  padding: 6px 6px 4px; flex-shrink: 0;
+}
+.lui-cmd-back {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 16px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
+}
+.lui-cmd-back:hover { background: #f3f4f6; color: #111; }
+/* 与置顶指令面板一致：标题/列表 12px，辅文 11px */
+.lui-cmd-manage-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: #111827; }
+.lui-cmd-manage-count { margin-left: 4px; font-size: 11px; font-weight: 400; color: #9ca3af; }
+.lui-cmd-manage-x {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 16px; line-height: 1; color: #6b7280; cursor: pointer; flex-shrink: 0;
+}
+.lui-cmd-manage-x:hover { background: #f3f4f6; color: #111; }
+.lui-cmd-combo-bar {
+  display: flex; gap: 6px; padding: 0 8px 4px; align-items: center; flex-shrink: 0;
+}
+.lui-cmd-combo {
+  flex: 1; height: 28px; padding: 0 8px; border: 1px solid #e5e7eb; border-radius: 6px;
+  font-size: 12px; outline: none; min-width: 0; box-sizing: border-box;
+}
+.lui-cmd-combo:focus { border-color: #93c5fd; }
+.lui-cmd-add-ok {
+  height: 28px; padding: 0 8px; border: 0; border-radius: 6px; flex-shrink: 0;
+  background: #2563eb; color: #fff; font-size: 12px; cursor: pointer;
+}
+.lui-cmd-tip {
+  padding: 0 8px 4px; font-size: 11px; color: #9ca3af; line-height: 1.35; flex-shrink: 0;
+}
+.lui-cmd-manage-body {
+  flex: 1 1 auto; overflow: auto; padding: 0 4px 6px; min-height: 0;
+  max-height: 220px;
+}
+.lui-cmd-empty { padding: 6px 8px; font-size: 12px; color: #9ca3af; line-height: 1.45; }
+.lui-cmd-row {
+  display: flex; align-items: center; gap: 4px; padding: 0 2px; border-radius: 6px;
+}
+.lui-cmd-row:hover { background: #edf4ff; }
+.lui-cmd-row-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
+  border: 0; background: transparent; text-align: left; padding: 7px 8px;
+  font-size: 12px; color: #1f2937; cursor: pointer;
+}
+.lui-cmd-row-lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lui-cmd-tag {
+  flex-shrink: 0; padding: 1px 6px; border-radius: 999px; font-size: 10px;
+  color: #6b7280; background: #e5e7eb;
+}
+.lui-cmd-row-acts {
+  display: none; flex-shrink: 0; align-items: center; gap: 2px; padding-right: 4px;
+}
+.lui-cmd-row:hover .lui-cmd-row-acts { display: inline-flex; }
+.lui-cmd-ico {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  font-size: 12px; cursor: pointer; color: #6b7280;
+}
+.lui-cmd-ico:hover { background: #e5e7eb; color: #111; }
+.lui-cmd-ico.is-on { color: #d97706; }
+.lui-chip-wrap, .lui-sub-wrap {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%;
+}
+.lui-chip-fav {
+  flex-shrink: 0; width: 22px; height: 22px; border: 0; border-radius: 999px;
+  background: transparent; color: #9ca3af; font-size: 12px; cursor: pointer; line-height: 1;
+}
+.lui-chip-fav:hover, .lui-chip-fav.is-on { color: #f59e0b; background: #fff7ed; }
+
+.lui-bar-settings {
+  flex-shrink: 0; width: 28px; height: 28px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-circle);
+  box-shadow: var(--kd-box-shadow-small);
+}
+.lui-bar-settings:hover {
+  color: var(--kd-color-text-primary);
+  background: var(--kd-color-fill-regular);
+}
+.lui-chip:focus-visible, .lui-bar-settings:focus-visible { outline: 1px solid var(--kd-color-line-public); outline-offset: 2px; }
+.lui-chip svg { display: block; }
+
+/* 二级推荐：一级 chips 持续保留，子项在下方展开，方便用户来回选择。 */
+.lui-chips.is-sub { flex-direction: column; align-items: flex-start; gap: 4px; }
+.lui-sub-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.lui-sub-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 12px; cursor: pointer; user-select: none; white-space: nowrap;
+  border: none; font-family: inherit;
+  font-size: var(--kd-font-size-sub-base);
+  color: var(--kd-color-text-primary);
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-circle);
+  box-shadow: var(--kd-box-shadow-small);
+}
+.lui-sub-chip svg { display: block; color: var(--kd-color-icon-tertiary); }
+.lui-sub-chip:hover, .lui-sub-chip.is-open {
+  color: var(--kd-color-text-primary);
+  background: var(--kd-color-fill-regular);
+}
+
+/* ── 过程面板：文档区居中靠底部浮层（挂在 .editor-main 内） ── */
+.editor-main { position: relative; } /* LUI 浮层定位上下文 */
+.lui-panel {
+  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%);
+  width: 640px; max-width: calc(100% - 96px);
+  display: flex; flex-direction: column;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-extra-large);
+  box-shadow: var(--kd-box-shadow-extra-large);
+}
+.lui-panel-steps { max-height: 320px; overflow-y: auto; padding: 16px 20px 8px; }
+.lui-panel-steps::-webkit-scrollbar { width: 4px; }
+.lui-panel-steps::-webkit-scrollbar-thumb { background: rgba(var(--kd-color-gray-10), 0.2); border-radius: var(--kd-border-radius-circle); }
+.lui-step { margin-bottom: 12px; }
+.lui-step:last-child { margin-bottom: 4px; }
+/* 工具执行：左图标 + 灰字 shimmer（执行中） */
+.lui-step-tool {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--kd-font-size-sub-base);
+  color: var(--kd-color-text-tertiary);
+}
+.lui-step-tool .lui-tool-icon { display: inline-flex; flex-shrink: 0; color: var(--kd-color-icon-tertiary); }
+.lui-step-tool svg { display: block; }
+/* 正文（understanding / done） */
+.lui-step-text {
+  font-size: var(--kd-font-size-base); line-height: var(--kd-line-height-base);
+  color: var(--kd-color-text-primary);
+  white-space: pre-wrap; word-break: break-word;
+}
+/* 澄清卡片弹窗（ask）：复用面板定位（文档区居中靠底部），触发时替换过程面板，结束即移除 */
+.lui-ask-modal { padding: 16px 20px; }
+.lui-ask-title {
+  margin-bottom: 12px;
+  font-size: var(--kd-font-size-middle); font-weight: var(--kd-font-weight-bold);
+  color: var(--kd-color-text-primary);
+}
+.lui-ask-opts { display: flex; flex-direction: column; gap: 4px; }
+.lui-ask-opt {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px;
+  padding: 8px 12px; cursor: pointer; user-select: none;
+  border-radius: var(--kd-border-radius-large);
+}
+.lui-ask-opt:hover { background: var(--kd-color-state-hover); }
+.lui-ask-opt.is-sel { background: var(--kd-color-brand-light); } /* 选中行整行浅蓝底 */
+.lui-ask-no {
+  width: 20px; height: 20px; flex-shrink: 0; align-self: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--kd-font-size-small);
+  color: var(--kd-color-text-secondary);
+  background: var(--kd-color-fill-medium);
+  border-radius: var(--kd-border-radius-small);
+}
+.lui-ask-opt.is-sel .lui-ask-no { background: var(--kd-color-brand-normal); color: var(--kd-color-text-white); }
+.lui-ask-label { font-size: var(--kd-font-size-base); font-weight: var(--kd-font-weight-bold); color: var(--kd-color-text-primary); }
+.lui-ask-tag {
+  padding: 0 4px;
+  font-size: var(--kd-font-size-extra-small);
+  color: var(--kd-color-text-brand);
+  background: var(--kd-color-brand-light);
+  border-radius: var(--kd-border-radius-small);
+}
+.lui-ask-desc { font-size: var(--kd-font-size-sub-base); color: var(--kd-color-text-tertiary); }
+/* 「✎ 输入你的答案」行：选项与自定义输入互斥 */
+.lui-ask-custom {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 8px; padding: 8px 12px;
+  color: var(--kd-color-icon-tertiary);
+  border-radius: var(--kd-border-radius-large);
+}
+.lui-ask-custom svg { display: block; flex-shrink: 0; }
+.lui-ask-custom-input {
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit;
+  font-size: var(--kd-font-size-sub-base); color: var(--kd-color-text-primary);
+}
+.lui-ask-custom-input::placeholder { color: var(--kd-color-text-tertiary); }
+/* 底部：跳过（幽灵）/ 确认（深色实心） */
+.lui-ask-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.lui-ask-skip, .lui-ask-ok {
+  padding: 4px 16px; cursor: pointer; font-family: inherit;
+  font-size: var(--kd-font-size-base);
+  border-radius: var(--kd-border-radius-circle);
+}
+.lui-ask-skip {
+  color: var(--kd-color-text-secondary);
+  background: var(--kd-color-fill-base);
+  border: 1px solid var(--kd-color-line-regular);
+}
+.lui-ask-skip:hover { background: var(--kd-color-state-hover); }
+.lui-ask-ok { color: var(--kd-color-text-white); background: var(--kd-color-text-primary); border: none; }
+/* 确认/跳过后的回显行 */
+.lui-ask-echo { font-size: var(--kd-font-size-sub-base); color: var(--kd-color-text-tertiary); }
+/* 底部：「WPS AI 正在工作」+ 停止按钮（黑圆白方块） */
+.lui-panel-foot { display: flex; align-items: center; gap: 8px; padding: 4px 16px 12px; }
+.lui-panel-star { display: inline-flex; --kd-color-icon-primary: var(--kd-color-icon-ai); animation: ag-spin 2s linear infinite; }
+.lui-panel-star svg { display: block; }
+.lui-panel-working { font-size: var(--kd-font-size-sub-base); }
+.lui-stop {
+  margin-left: auto;
+  width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; padding: 0; cursor: pointer;
+  border-radius: var(--kd-border-radius-circle);
+  background: var(--kd-color-text-primary);
+}
+.lui-stop i { width: 8px; height: 8px; background: var(--kd-color-icon-white); border-radius: var(--kd-border-radius-extra-small); }
+
+/* ── 决策条：底部居中胶囊（✓完成[AI 紫主按钮] / 撤销[图标] / 补充要求[图标] / 分隔线 / 内容由 AI 生成） ── */
+.lui-decision {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 16px 6px 6px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-circle);
+  box-shadow: var(--kd-box-shadow-large);
+}
+.lui-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 16px; border: none; cursor: pointer; font-family: inherit;
+  font-size: var(--kd-font-size-base);
+  color: var(--kd-color-text-primary);
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-circle);
+}
+.lui-btn svg { display: block; }
+.lui-btn:hover { background: var(--kd-color-state-hover); }
+/* 主按钮「完成」：AI 紫 */
+.lui-btn-primary {
+  background: var(--kd-color-ai-normal);
+  color: var(--kd-color-text-white);
+  --kd-color-icon-primary: var(--kd-color-icon-white);
+}
+.lui-btn-primary:hover { background: var(--kd-color-ai-hover); }
+/* 图标按钮（撤销 / 补充要求，无文字） */
+.lui-btn-icon {
+  width: 28px; height: 28px; padding: 0; justify-content: center;
+  color: var(--kd-color-icon-primary);
+}
+.lui-decision-sep { width: 1px; height: 16px; background: var(--kd-color-line-regular); }
+.lui-decision-tip { font-size: var(--kd-font-size-small); color: var(--kd-color-text-tertiary); }
+
+/* ── AI 文内改动高亮（紫色，pendingAi 期间；只染底色，文字颜色是用户格式的一部分，不动） ── */
+.ai-diff { background: var(--kd-color-ai-light); border-radius: var(--kd-border-radius-extra-small); }
+/* 表格的 AI 改动高亮：只在最底层铺紫色背景，不给框线上色——
+   无填充的格透出紫色；有填充的格（斑马纹/表头/行标记/用户填充）保留自己的填充色。
+   整表样式=整表所有无填充格铺底，格级改动=命中格铺底（可追溯） */
+.wps-doc .wps-tbl.ai-diff-tbl td, .wps-doc .wps-tbl.ai-diff-tbl th,
+.wps-doc .wps-tbl td.ai-diff-cell, .wps-doc .wps-tbl th.ai-diff-cell {
+  background: var(--kd-color-ai-light);
+}
+.et-grid td.ai-diff-cell:not(.cs-zebra):not(.cs-header):not(.et-mark-dup):not(.et-mark-header) {
+  background: var(--kd-color-ai-light);
+}
+/* 斑马纹表格里的高亮格：偶数行保留斑马底，不再叠紫 */
+.wps-doc .wps-tbl.tbl-zebra.ai-diff-tbl tbody tr:nth-child(even) td,
+.wps-doc .wps-tbl.tbl-zebra tbody tr:nth-child(even) td.ai-diff-cell {
+  background: var(--kd-color-fill-light);
+}
+/* 图片假编辑高亮：整块紫色框线 */
+.wps-image.ai-diff-img { box-shadow: inset 0 0 0 2px var(--kd-color-line-ai); }
+/* 图片假编辑的落地样式（采纳后保留）：品牌描边框 */
+.wps-image.is-framed { border-color: var(--kd-color-brand-normal); background: var(--kd-color-brand-light); }
+
+/* 光标态唤起时的闪烁光标标记（fixed 定位，JS 计算 left/top/height） */
+.lui-caret-blink {
+  position: fixed; z-index: var(--kd-z-index-popover);
+  width: 2px; background: var(--kd-color-text-primary);
+  animation: lui-caret-blink 1s steps(2) infinite; pointer-events: none;
+}
+@keyframes lui-caret-blink { 50% { opacity: 0; } }
+
+/* pdf 左侧缩略图面板（对齐线上阅读器）：hover 缩略图出 AI icon = 整页入口 */
+.pdf-thumb-panel {
+  width: 140px; flex-shrink: 0; overflow: auto;
+  background: var(--kd-color-fill-base);
+  border-right: 1px solid var(--kd-color-line-light);
+  padding: 8px 12px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.pdf-thumb-head { font-size: var(--kd-font-size-small); color: var(--kd-color-text-secondary); }
+.pdf-thumb {
+  position: relative; width: 100%; aspect-ratio: 3 / 4;
+  background: var(--kd-color-fill-base);
+  border: 1px solid var(--kd-color-line-light); border-radius: var(--kd-border-radius-small);
+  cursor: pointer; overflow: hidden; box-sizing: border-box;
+}
+.pdf-thumb.is-active { border-color: var(--kd-color-brand-normal); box-shadow: 0 0 0 1px var(--kd-color-brand-normal); }
+.pdf-thumb .pt-line {
+  display: block; height: 4px; margin: 8px 10px 0;
+  background: var(--kd-color-fill-light); border-radius: var(--kd-border-radius-extra-small);
+}
+.pdf-thumb .pt-line.t { width: 55%; height: 6px; margin-top: 12px; background: var(--kd-color-fill-heavy); }
+.pdf-thumb-no {
+  position: absolute; bottom: 4px; left: 0; right: 0; text-align: center;
+  font-size: var(--kd-font-size-extra-small); color: var(--kd-color-text-tertiary);
+}
+.pdf-thumb-ai {
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  display: none; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: var(--kd-border-radius-small);
+  background: var(--kd-color-fill-base); box-shadow: var(--kd-box-shadow-small);
+  color: var(--kd-color-icon-primary); cursor: pointer;
+}
+.pdf-thumb:hover .pdf-thumb-ai { display: inline-flex; }
+/* 输入框激活时的选区保持（品牌色浅底，视觉接近选中态；由 Editors.setKeepSel 叠加/还原） */
+.lui-keep-sel { background: rgba(var(--kd-color-brand-3), 0.45); border-radius: var(--kd-border-radius-extra-small); }
+
+/* ── 文内批注（对齐 docs/screenshots/批注的效果.png，有选中/非选中两态，同时最多一条选中） ── */
+/* 文内标记：非选中=仅一条淡红细下划线；选中=红底加深 */
+.ai-comment {
+  border-bottom: 1px solid rgba(var(--kd-color-red-3), 0.7);
+  border-radius: var(--kd-border-radius-extra-small);
+  cursor: pointer;
+}
+.ai-comment.is-on { background: rgba(var(--kd-color-red-2), 0.9); }
+.wps-comments {
+  position: absolute; left: calc(100% + 20px); top: 0;
+  width: 200px; height: 100%;
+}
+.wps-comment-card {
+  position: absolute; left: 0; width: 200px; box-sizing: border-box;
+  display: flex; gap: 8px;
+  padding: 8px 10px;
+  background: var(--kd-color-fill-base);
+  border-radius: var(--kd-border-radius-large);
+  box-shadow: var(--kd-box-shadow-small);
+  cursor: pointer;
+}
+/* 选中态：红色描边 + 展开回复楼层 */
+.wps-comment-card.is-on { box-shadow: var(--kd-box-shadow-small), 0 0 0 1px var(--kd-color-line-error); }
+.wps-comment-avatar {
+  width: 20px; height: 20px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--kd-font-size-small);
+  color: var(--kd-color-text-ai);
+  background: var(--kd-color-ai-light);
+  border-radius: var(--kd-border-radius-circle);
+}
+.wps-comment-main { flex: 1; min-width: 0; }
+.wps-comment-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.wps-comment-name { font-size: var(--kd-font-size-sub-base); color: var(--kd-color-text-error); }
+.wps-comment-time { font-size: var(--kd-font-size-extra-small); color: var(--kd-color-text-tertiary); white-space: nowrap; }
+.wps-comment-text {
+  margin-top: 2px;
+  font-size: var(--kd-font-size-sub-base); line-height: var(--kd-line-height-base);
+  color: var(--kd-color-text-primary);
+  word-break: break-word;
+}
+/* 回复楼层（选中卡片展开，静态一层） */
+.wps-comment-reply {
+  display: flex; gap: 8px;
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--kd-color-line-light);
+}
+
+/* ── wpp/pdf 入口与元素高亮（形态②对象菜单 / ④自由框选 / 整页入口） ── */
+
+/* wpp 缩略图整页入口标签：hover 缩略图显示（.wpp-thumb 有 overflow:hidden，放卡片内部右上） */
+.wpp-thumb-ai {
+  position: absolute; top: 4px; right: 4px; z-index: 2;
+  display: none; align-items: center; gap: 2px;
+  padding: 2px 6px; border-radius: var(--kd-border-radius-small);
+  background: var(--kd-color-fill-base); box-shadow: var(--kd-box-shadow-small);
+  color: var(--kd-color-text-ai); font-size: var(--kd-font-size-extra-small);
+  cursor: pointer;
+}
+.wpp-thumb:hover .wpp-thumb-ai { display: inline-flex; }
+
+/* 自由框选模式开关（wpp / pdf 画布右上方） */
+.wpp-stage { position: relative; } /* 供开关绝对定位（app.css 未给定位，这里补） */
+.lui-lasso-toggle {
+  position: absolute; top: 12px; right: 12px; z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: var(--kd-border-radius-circle);
+  background: var(--kd-color-fill-base); box-shadow: var(--kd-box-shadow-small);
+  color: var(--kd-color-text-secondary); font-size: var(--kd-font-size-small);
+  cursor: pointer; user-select: none;
+}
+.lui-lasso-toggle .lasso-track {
+  width: 28px; height: 16px; border-radius: var(--kd-border-radius-circle);
+  background: var(--kd-color-fill-heavy); position: relative;
+  transition: background 0.2s;
+}
+.lui-lasso-toggle .lasso-track i {
+  position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+  border-radius: var(--kd-border-radius-circle); background: var(--kd-color-fill-base);
+  transition: left 0.2s;
+}
+.lui-lasso-toggle.is-on .lasso-track { background: var(--kd-color-brand-normal); }
+.lui-lasso-toggle.is-on .lasso-track i { left: 14px; }
+
+/* pdf 自由框选虚线框（松开后保持，见 editors.js bindPdf） */
+.pdf-lasso-rect {
+  position: absolute; z-index: 2; pointer-events: none;
+  border: 1px dashed var(--kd-color-brand-normal);
+  background: rgba(var(--kd-color-brand-3), 0.3);
+  border-radius: var(--kd-border-radius-extra-small);
+}
+
+/* wpp 元素 AI 未决改动高亮：紫色外框，不盖内容（渲染按 pendingAi.elementIds 加 class） */
+.ai-diff-el { box-shadow: 0 0 0 2px var(--kd-color-line-ai); }
+
+/* wpp 元素美化（品牌强调，wpp.styleElements 写入 e.accent 的语义 class） */
+.wpp-accent {
+  box-shadow: 0 0 0 1px var(--kd-color-brand-normal);
+  background: rgba(var(--kd-color-brand-3), 0.35);
+}
+/* 高亮与强调叠加时高亮优先（lui.css 后加载，覆盖上方 1px 描边） */
+.wpp-accent.ai-diff-el { box-shadow: 0 0 0 2px var(--kd-color-line-ai); }
+
+
+/* 指令 hover 预显：S1 气泡（图2） */
+.lui-chip-prompt-tip {
+  position: fixed; z-index: 10080;
+  max-width: 320px; padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  font-size: 12px; line-height: 1.5;
+  color: #1f2937;
+  pointer-events: none;
+  white-space: pre-wrap; word-break: break-word;
+}
+.lui-chip-prompt-tip::after {
+  content: '';
+  position: absolute; left: 50%; bottom: -6px;
+  width: 10px; height: 10px;
+  margin-left: -5px;
+  background: #fff;
+  border-right: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  transform: rotate(45deg);
+}
+.lui-chip-prompt-tip.is-below::after {
+  top: -6px; bottom: auto;
+  border: 1px solid #e5e7eb;
+  border-right: none; border-bottom: none;
+  border-left: 1px solid #e5e7eb;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* S2 输入框内指令预显（建表面板同逻辑：灰字 ghost，离开还原） */
+.lui-bar-input.is-chip-preview {
+  color: var(--kd-color-text-tertiary);
+}
+
+/* A+ 预览增强：S2 下方展示同一意图类型的方案，不进入 S1 首屏 */
+.lui-preview-row {
+  display: none; width: 100%; box-sizing: border-box; margin-top: 8px;
+  padding: 8px 4px 0 36px; color: var(--kd-color-text-secondary);
+}
+.lui-preview-row.is-visible { display: block; }
+.lui-preview-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  font-size: 12px; color: var(--kd-color-text-primary);
+}
+.lui-preview-head small { color: var(--kd-color-text-tertiary); font-size: 11px; }
+.lui-preview-cards { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.lui-preview-card {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 154px;
+  min-height: 54px; padding: 7px 8px; text-align: left;
+  border: 1px solid var(--kd-color-line-light); border-radius: 10px;
+  background: var(--kd-color-fill-base); color: var(--kd-color-text-primary);
+  cursor: pointer;
+}
+.lui-preview-card:hover { border-color: var(--kd-color-line-public); background: #f8fbff; }
+.lui-preview-card.is-selected { border-color: var(--kd-color-line-public); box-shadow: 0 0 0 2px rgba(58,116,217,.12); }
+.lui-preview-thumb {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 3px;
+  width: 42px; height: 36px; padding: 4px; box-sizing: border-box;
+  border-radius: 5px; background: #edf3fb; flex-shrink: 0;
+}
+.lui-preview-thumb i { display: block; height: 4px; border-radius: 2px; background: #9bb7df; }
+.lui-preview-thumb i:nth-child(2) { width: 72%; background: #c4d5ed; }
+.lui-preview-thumb i:nth-child(3) { width: 86%; background: #d7e3f2; }
+.lui-preview-thumb.is-live { justify-content: center; gap: 2px; padding: 3px; }
+.lui-preview-thumb .mini-table { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 100%; height: 100%; }
+.lui-preview-thumb .mini-table b { display: block; min-width: 0; height: 5px; border-radius: 1px; background: #a9c0e2; }
+.lui-preview-thumb .mini-table b:nth-child(-n+3) { background: #6f98d3; }
+.lui-preview-thumb .mini-chart { display: flex; align-items: flex-end; justify-content: space-around; width: 100%; height: 100%; }
+.lui-preview-thumb .mini-chart b { display: block; width: 5px; height: 45%; border-radius: 2px 2px 0 0; background: #7ea2d5; }
+.lui-preview-thumb .mini-chart b:nth-child(2) { height: 70%; }
+.lui-preview-thumb .mini-chart b:nth-child(3) { height: 55%; }
+.lui-preview-thumb .mini-chart b:nth-child(4) { height: 85%; }
+.tone-purple .lui-preview-thumb { background: #f2edfb; }
+.tone-purple .lui-preview-thumb i { background: #b9a4df; }
+.tone-purple .lui-preview-thumb i:nth-child(2) { background: #d7ccef; }
+.tone-green .lui-preview-thumb { background: #eaf7f3; }
+.tone-green .lui-preview-thumb i { background: #8bcab9; }
+.tone-green .lui-preview-thumb i:nth-child(2) { background: #c0e4da; }
+.lui-preview-card-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lui-preview-card-copy b { font-size: 12px; font-weight: 500; white-space: nowrap; }
+.lui-preview-card-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--kd-color-text-tertiary); }
+.lui-preview-actions { display: flex; gap: 6px; margin-top: 7px; }
+.lui-preview-actions button {
+  height: 24px; padding: 0 10px; border: 1px solid var(--kd-color-line-light);
+  border-radius: 999px; background: var(--kd-color-fill-base);
+  color: var(--kd-color-text-secondary); font-size: 11px; cursor: pointer;
+}
+.lui-preview-actions button[data-preview-apply] {
+  border-color: var(--kd-color-line-public); background: #f1f6ff; color: var(--kd-color-text-public);
+}
+.lui-preview-actions button:hover { background: #f1f6ff; color: var(--kd-color-text-public); }
+.lui-preview-scope {
+  display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px;
+}
+.lui-preview-scope button {
+  height: 22px; padding: 0 8px; border: 1px solid var(--kd-color-line-light);
+  border-radius: 999px; background: var(--kd-color-fill-base); color: var(--kd-color-text-secondary); cursor: pointer;
+}
+.lui-preview-scope button.is-current { color: var(--kd-color-text-public); border-color: var(--kd-color-line-public); background: #f1f6ff; }
+.lui-preview-attachment {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 180px; flex-shrink: 0;
+  height: 28px; padding: 0 7px; border-radius: 7px; background: #f1f6ff;
+  border: 1px solid #cddcf5; color: #315d9c; font-size: 11px;
+}
+.lui-preview-attachment small { color: #7190bd; }
+.lui-preview-attachment button { border: 0; background: transparent; color: #7190bd; cursor: pointer; padding: 0 2px; }
+
+/* 任务分层：L1/L2 统一任务面板（结果即面板，输入嵌底部；无独立结果卡、无下方 chips） */
+.lui-bar.lui-bar-task {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.lui-task-panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px 10px;
+  background: var(--kd-color-fill-base);
+  border: 1px solid var(--kd-color-line-regular);
+  border-radius: 14px;
+  box-shadow: var(--kd-box-shadow-large);
+  color: var(--kd-color-text-primary);
+}
+.lui-task-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; font-weight: 600; margin-bottom: 6px;
+}
+.lui-task-head b { font-weight: 600; }
+.lui-task-close {
+  width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--kd-color-icon-secondary); cursor: pointer; font-size: 16px; line-height: 1;
+}
+.lui-task-close:hover { background: var(--kd-color-state-hover); }
+.lui-task-langs {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+}
+.lui-task-lang {
+  flex: 1; height: 30px; padding: 0 10px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-light); color: var(--kd-color-text-secondary);
+  font-size: 12px; text-align: left; cursor: pointer;
+}
+.lui-task-lang.is-target {
+  background: #f1f6ff; border-color: var(--kd-color-line-public); color: var(--kd-color-text-public);
+}
+.lui-task-arrow { color: var(--kd-color-text-tertiary); font-size: 13px; flex-shrink: 0; }
+.lui-task-result {
+  min-height: 32px; margin: 1px 0 7px;
+  font-size: 14px; line-height: 1.5; color: var(--kd-color-text-primary);
+  word-break: break-word;
+}
+.lui-task-date-head,
+.lui-task-compare {
+  display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  align-items: center; gap: 6px; font-size: 12px;
+}
+.lui-task-date-head {
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  margin-bottom: 4px; color: var(--kd-color-text-tertiary); font-size: 11px;
+}
+.lui-task-date-head span:first-child { grid-column: 1; }
+.lui-task-date-head span:last-child { grid-column: 3; }
+.lui-task-compare + .lui-task-compare { margin-top: 5px; }
+.lui-task-compare span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 5px 7px; border-radius: 5px; background: var(--kd-color-fill-light);
+}
+.lui-task-compare span:last-child { color: var(--kd-color-text-public); background: #f1f6ff; }
+.lui-task-compare b { color: var(--kd-color-text-tertiary); text-align: center; font-weight: 400; }
+.lui-task-line + .lui-task-line { margin-top: 4px; }
+.lui-task-value {
+  font-size: 24px; line-height: 1.15; font-weight: 600; color: var(--kd-color-text-public);
+}
+.lui-task-meta {
+  margin-top: 4px; font-size: 11px; color: var(--kd-color-text-tertiary);
+}
+.lui-task-range {
+  margin-top: 2px; font-size: 11px; color: var(--kd-color-text-tertiary);
+}
+.lui-task-tools {
+  display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px;
+}
+.lui-task-tools button {
+  height: 26px; padding: 0 9px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-base); color: var(--kd-color-text-secondary);
+  font-size: 12px; cursor: pointer;
+}
+.lui-task-tools button:not(.is-ghost):first-child {
+  border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff;
+}
+.lui-task-tools button.is-ghost {
+  background: transparent; color: var(--kd-color-text-tertiary);
+}
+.lui-task-tools button:hover { background: var(--kd-color-state-hover); }
+.lui-task-follow {
+  display: flex; align-items: center; gap: 8px;
+  height: 32px; padding: 0 5px 0 10px;
+  border: 1px solid var(--kd-color-line-light); border-radius: 999px;
+  background: var(--kd-color-fill-base);
+}
+.lui-task-follow-input {
+  flex: 1; min-width: 0; height: 100%; border: 0; outline: none;
+  background: transparent; font-size: 13px; color: var(--kd-color-text-primary);
+}
+.lui-task-follow-input::placeholder { color: var(--kd-color-text-tertiary); }
+.lui-task-follow-send {
+  width: 28px; height: 28px; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--kd-color-fill-light); color: var(--kd-color-icon-primary); cursor: pointer;
+}
+.lui-task-follow-send:hover { background: var(--kd-color-state-hover); }
+.lui-task-follow-send svg { display: block; }
+
+.lui-task-head-modes { gap: 8px; }
+.lui-task-modes {
+  display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0;
+}
+.lui-task-mode {
+  height: 26px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--kd-color-text-secondary);
+  font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.lui-task-mode.is-on {
+  background: #f1f6ff; color: var(--kd-color-text-public);
+}
+.lui-task-mode:hover { background: var(--kd-color-state-hover); }
+.lui-task-tools button[data-task-below],
+.lui-task-tools button[data-task-right]:not(.is-ghost) {
+  border-color: var(--kd-color-line-public); color: var(--kd-color-text-public); background: #f1f6ff;
+}
+.lui-task-tools button[data-task-right] {
+  border-color: var(--kd-color-line-light); color: var(--kd-color-text-secondary); background: var(--kd-color-fill-base);
+}
+/* 兼容旧类名（防止残留样式） */
+.lui-task-layer { display: none !important; }
