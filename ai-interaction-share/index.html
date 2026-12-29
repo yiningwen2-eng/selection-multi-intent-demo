@@ -128,6 +128,10 @@ dialog{border:1px solid var(--line);border-radius:8px;padding:0;width:min(1140px
 }
 .interactive-board{display:flex;flex-direction:column;gap:14px;min-width:0}.interactive-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.interactive-tabs button{border:0;border-bottom:3px solid transparent;border-radius:4px 4px 0 0;background:var(--soft);padding:8px 14px;font-size:15px;color:var(--muted)}.interactive-tabs button[aria-selected="true"]{border-bottom-color:var(--blue);background:var(--pale);color:var(--blue);font-weight:700}.interactive-panel{display:grid;grid-template-columns:1fr 1fr;gap:20px}.interactive-card{background:var(--soft);border-top:4px solid var(--blue);padding:16px 18px}.interactive-card:last-child{border-top-color:var(--green)}.interactive-card strong{display:block;font-size:14px;color:var(--blue);margin-bottom:7px}.interactive-card p{font-size:17px;line-height:1.75;color:var(--muted);white-space:pre-line}.interactive-note{padding:11px 15px;background:var(--pale);font-size:15px;line-height:1.65}.step-board{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step-card{border:1px solid var(--line);border-radius:6px;background:white;padding:15px}.step-card[aria-current="true"]{border-color:var(--blue);box-shadow:0 0 0 2px var(--pale)}.step-card button{width:100%;text-align:left;border:0;padding:0;background:transparent}.step-number{font-size:12px;color:var(--blue);font-weight:700}.step-card h3{font-size:20px;margin:4px 0 7px}.step-card p{font-size:15px;color:var(--muted);line-height:1.7}.step-detail{grid-column:1/-1;padding:14px 18px;background:var(--soft);border-left:4px solid var(--blue);font-size:16px;line-height:1.75;color:var(--muted)}.dual-board{display:grid;grid-template-columns:1fr 160px 1fr;gap:18px;align-items:center}.dual-track{background:var(--soft);border-top:4px solid var(--blue);padding:17px}.dual-track.human{border-top-color:var(--green)}.dual-track h3{font-size:22px;margin-bottom:10px}.dual-track p{font-size:16px;color:var(--muted);line-height:1.75}.dual-core{border:2px solid var(--blue);border-radius:50%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px;background:var(--pale);font-weight:700;line-height:1.5}.object-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.object-card{border:1px solid var(--line);border-radius:6px;background:var(--soft);padding:14px}.object-card button{width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--ink)}.object-card h3{font-size:18px;margin-bottom:5px}.object-card p{font-size:14px;color:var(--muted);line-height:1.6}.object-card .object-detail{display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.object-card[aria-expanded="true"] .object-detail{display:block}.evidence-board{display:grid;grid-template-columns:1fr 1fr;gap:18px}.evidence-card{background:var(--soft);padding:16px;border-left:4px solid var(--blue)}.evidence-card.third-party{border-left-color:var(--amber)}.evidence-card h3{font-size:20px;margin-bottom:8px}.evidence-card p{font-size:15px;color:var(--muted);line-height:1.7}@media(max-width:700px){.interactive-panel,.evidence-board{grid-template-columns:1fr}.step-board{grid-template-columns:1fr}.dual-board{grid-template-columns:1fr}.dual-core{width:150px;margin:auto}.object-cards{grid-template-columns:1fr 1fr}} 
 .interactive-panel>.board-panel{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:20px}.board-panel[hidden]{display:none}.interactive-panel>.board-panel .interactive-card{min-width:0}.source-button{border:0;background:var(--pale);color:var(--blue);font-size:11px;padding:2px 8px;border-radius:4px}.source-list{display:grid;gap:12px}.source-item{padding:13px 15px;background:var(--soft);border-left:3px solid var(--blue)}.source-item h3{font-size:16px;margin-bottom:5px}.source-item p{font-size:13px;color:var(--muted);line-height:1.6}.source-item a{font-size:12px}.video-button{border:1px solid var(--blue);border-radius:5px;background:var(--blue);color:white;padding:7px 12px;font-size:13px;cursor:pointer}.video-button:hover{background:#1745a4}.video-dialog{display:flex;flex-direction:column;gap:14px}.video-link-card{display:flex;flex-direction:column;gap:12px;padding:22px;background:var(--pale);border-left:4px solid var(--blue)}.video-link-card h3{font-size:22px}.video-link-card p{font-size:15px;color:var(--muted);line-height:1.7}.video-dialog p{font-size:13px;color:var(--muted);line-height:1.6}.discussion-inline{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 14px;background:var(--soft);border-top:1px solid var(--line)}.discussion-inline article{min-width:0}.discussion-inline h3{font-size:13px;color:var(--blue);margin-bottom:3px}.discussion-inline p{font-size:12px;color:var(--muted);line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.stage-video-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.stage-video-actions a{display:inline-block;padding:7px 10px;background:var(--blue);color:white;border-radius:4px;font-size:12px;text-decoration:none}.stage-video-actions a:hover{background:#1745a4}
+.rebuilt-stage .scene{justify-content:flex-start}.hero-stage{position:relative;min-height:360px;padding:32px 42px;background:linear-gradient(135deg,#172e4a 0%,#234b86 55%,#4db9df 100%);color:white;overflow:hidden;display:flex;flex-direction:column;justify-content:center}.hero-stage-word{font-size:clamp(52px,7vw,112px);font-weight:800;line-height:.95;letter-spacing:-5px}.hero-stage-word em{font-style:normal;color:#9ae6ff}.hero-stage-line{width:180px;height:5px;background:#8ee6ff;margin:24px 0}.hero-stage-question{font-size:clamp(25px,3vw,48px);font-weight:700}.hero-stage-bottom{position:absolute;right:32px;bottom:25px;display:flex;gap:9px}.hero-stage-bottom span{padding:7px 11px;border:1px solid rgba(255,255,255,.45);font-size:12px}.skydive-stage{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;align-items:start}.stage-video-wall{position:relative;min-height:260px;background:#172e4a;overflow:hidden}.stage-video-wall img{width:100%;height:100%;object-fit:cover;display:block;opacity:.9}.stage-play{position:absolute;left:20px;bottom:18px;width:43px;height:43px;border-radius:50%;background:#fff;color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:18px}.stage-video-label{position:absolute;left:78px;right:16px;bottom:20px;color:#fff;font-size:14px;font-weight:700}.stage-side{padding:2px 0}.stage-eyebrow{color:var(--blue);font-size:13px;font-weight:700;margin-bottom:6px}.stage-side h2{font-size:24px;line-height:1.45;margin:0 0 15px}.stage-points{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stage-points div{padding:10px;background:var(--soft);border-top:3px solid var(--blue)}.stage-points b,.stage-points span{display:block}.stage-points b{font-size:15px}.stage-points span{font-size:12px;color:var(--muted);line-height:1.5;margin-top:4px}.stage-source-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;font-size:12px}.stage-link{color:var(--blue)}.stage-loop{grid-column:1/-1;display:grid;grid-template-columns:1fr 40px 1fr;gap:12px;align-items:center}.stage-loop div{padding:10px 14px;background:var(--pale);border-left:4px solid var(--blue)}.stage-loop div:nth-child(3){border-left-color:var(--green)}.stage-loop strong,.stage-loop span{display:block}.stage-loop span{font-size:14px;color:var(--muted);margin-top:4px}.stage-arrow{text-align:center;color:var(--blue);font-size:25px;background:none!important;border:0!important}.relationship-stage,.value-stage,.dimension-stage,.state-stage{display:flex;flex-direction:column;gap:18px}.relationship-row{display:grid;grid-template-columns:1fr 60px 1fr;gap:18px;align-items:stretch}.relationship-card{padding:24px;background:var(--soft);border-top:5px solid var(--line)}.relationship-card.active{border-top-color:var(--blue);background:var(--pale)}.relationship-card span{font-size:13px;color:var(--blue)}.relationship-card strong{display:block;font-size:25px;margin:8px 0}.relationship-card p{font-size:17px;color:var(--muted);line-height:1.75}.relationship-arrow,.state-arrow{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--blue)}.relationship-example,.value-example,.dimension-example{padding:14px 18px;background:#fff5df;border-left:4px solid var(--amber);font-size:16px;line-height:1.7}.relationship-example b,.value-example b,.dimension-example b{color:var(--amber);margin-right:10px}.relationship-conclusion{font-size:25px;font-weight:700;padding:15px 20px;border-bottom:2px solid var(--ink)}.value-stage{display:grid;grid-template-columns:1fr 120px 1fr;gap:18px;align-items:center}.value-before,.value-after{padding:25px;background:var(--soft);min-height:190px}.value-before{border-top:5px solid var(--line)}.value-after{border-top:5px solid var(--blue);background:var(--pale)}.value-before span,.value-after span{color:var(--muted);font-size:14px}.value-before strong,.value-after strong{display:block;font-size:26px;margin:12px 0}.value-before p,.value-after p{font-size:16px;color:var(--muted);line-height:1.7}.value-shift{text-align:center;color:var(--blue);font-size:22px;font-weight:700}.value-example{grid-column:1/-1}.dimension-stage{gap:18px}.dimension-heading{display:flex;align-items:baseline;gap:20px;padding:14px 18px;border-left:5px solid var(--blue);background:var(--pale)}.dimension-heading span{font-size:15px;color:var(--muted)}.dimension-heading strong{font-size:25px}.dimension-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.dimension-grid .stage-step{border-top:4px solid var(--blue);padding:15px;background:var(--soft)}.dimension-grid .stage-step span{font-size:30px;color:var(--blue)}.dimension-grid .stage-step h3{font-size:21px;margin:8px 0}.dimension-grid .stage-step p{font-size:16px;color:var(--muted);line-height:1.7}.state-intro{font-size:21px;color:var(--muted);padding:12px 16px;background:var(--pale)}.state-track{display:grid;grid-template-columns:1fr 38px 1fr 38px 1fr;gap:12px;align-items:stretch}.state-track .stage-step{padding:17px;background:var(--soft);border-top:4px solid var(--blue)}.state-track .stage-step h3{font-size:22px;margin:6px 0}.state-track .stage-step p{font-size:15px;color:var(--muted);line-height:1.7}.state-conclusion{font-size:23px;font-weight:700;padding:13px 17px;border-top:2px solid var(--ink)}
+@media(max-height:760px) and (min-width:701px){.hero-stage{min-height:260px;padding:24px 32px}.hero-stage-word{font-size:75px}.hero-stage-line{margin:15px 0}.skydive-stage{gap:12px}.stage-video-wall{min-height:190px}.stage-side h2{font-size:19px}.stage-points span{font-size:11px}.stage-loop span{font-size:12px}.relationship-row{gap:10px}.relationship-card{padding:14px}.relationship-card strong{font-size:21px}.relationship-card p{font-size:14px}.relationship-example,.value-example,.dimension-example{padding:8px 12px;font-size:13px}.relationship-conclusion{font-size:20px;padding:8px 12px}.value-stage{grid-template-columns:1fr 80px 1fr;gap:10px}.value-before,.value-after{padding:15px;min-height:145px}.value-before strong,.value-after strong{font-size:21px;margin:7px 0}.value-before p,.value-after p{font-size:13px}.dimension-heading{padding:8px 12px}.dimension-heading strong{font-size:21px}.dimension-grid{gap:10px}.dimension-grid .stage-step{padding:10px}.dimension-grid .stage-step h3{font-size:18px}.dimension-grid .stage-step p{font-size:13px}.state-intro{font-size:17px;padding:8px 12px}.state-track{gap:7px}.state-track .stage-step{padding:10px}.state-track .stage-step h3{font-size:19px}.state-track .stage-step p{font-size:13px}.state-conclusion{font-size:19px;padding:8px 12px}}
+@media(max-width:700px){.hero-stage{min-height:320px;padding:24px}.hero-stage-word{font-size:62px}.hero-stage-bottom{left:24px;right:24px;bottom:18px;gap:5px}.hero-stage-bottom span{font-size:10px;padding:5px}.skydive-stage{grid-template-columns:1fr}.stage-loop{grid-template-columns:1fr}.stage-arrow{transform:rotate(90deg)}.relationship-row{grid-template-columns:1fr}.relationship-arrow{transform:rotate(90deg)}.value-stage{grid-template-columns:1fr}.value-shift{transform:none}.dimension-grid{grid-template-columns:1fr}.state-track{grid-template-columns:1fr}.state-arrow{transform:rotate(90deg)}}
 .video-gallery{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.video-card{display:flex;align-items:flex-end;min-height:92px;padding:11px 13px;color:white;text-decoration:none;background-color:#172e4a;background-size:cover;background-position:center;border-radius:5px;overflow:hidden;position:relative}.video-card::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent,rgba(10,25,43,.88))}.video-card span{position:relative;font-size:13px;font-weight:700;line-height:1.4}.video-card:hover span{text-decoration:underline}
 @media(max-height:760px) and (min-width:701px){.video-gallery{gap:8px;margin-top:5px}.video-card{min-height:70px;padding:8px 10px}.video-card span{font-size:11px}}
 @media(max-height:760px) and (min-width:701px){.skydive .evidence-board{gap:6px;margin-top:2px}.skydive .evidence-card{padding:7px 9px}.skydive .evidence-card h3{font-size:15px;margin-bottom:3px}.skydive .evidence-card p{font-size:11px;line-height:1.35}.skydive .evidence-core{padding:6px 9px;font-size:11px}.skydive .evidence-core p{font-size:11px}.skydive .video-card{min-height:48px;padding:6px 8px}.skydive .video-card span{font-size:10px}}
@@ -644,6 +648,120 @@ resetCalc();resetPresence();go(Number(location.hash.slice(1))-1,false);
     if (scope() !== before || $('#human-note').value !== note) changed();
   });
   reset();
+})();
+
+</script>
+<script id="first-ten-stage-code">
+/* 前十页的主舞台重构：把核心判断、例子和状态变化放进可见画布。 */
+(() => {
+  'use strict';
+  const byId = id => document.querySelector(`#slide-${id}`);
+  const h2 = value => h(String(value ?? ''));
+  const stage = (id, html, className = '') => {
+    const slide = byId(id);
+    if (!slide) return;
+    slide.classList.add('rebuilt-stage', className);
+    const scene = slide.querySelector('.scene');
+    if (scene) scene.innerHTML = html;
+  };
+  const link = (href, label) => `<a class="stage-link" href="${h2(href)}" target="_blank" rel="noopener noreferrer">${h2(label)}</a>`;
+  const step = (n, title, text) => `<article class="stage-step"><span>${n}</span><h3>${h2(title)}</h3><p>${h2(text)}</p></article>`;
+
+  stage(1, `
+    <div class="hero-stage">
+      <div class="hero-stage-word">操作<br><em>可以委托</em></div>
+      <div class="hero-stage-line"></div>
+      <div class="hero-stage-question">那人还要负责什么？</div>
+      <div class="hero-stage-bottom"><span>表达目标</span><span>检查结果</span><span>接管过程</span></div>
+    </div>`, 'stage-opening');
+
+  stage(2, `
+    <div class="skydive-stage">
+      <div class="stage-video-wall">
+        <img src="${h2((DATA.assets.find(x => x.id === 'skydive-official') || {}).data || '')}" alt="Skydive 官方发布视觉">
+        <div class="stage-play">▶</div>
+        <div class="stage-video-label">官方演示：边做边说、实时接管、跨软件执行</div>
+      </div>
+      <div class="stage-side">
+        <div class="stage-eyebrow">一个新现象</div>
+        <h2>AI 不只回答“怎么做”，也进入正在发生的工作。</h2>
+        <div class="stage-points">
+          <div><b>看见</b><span>持续看到桌面变化</span></div>
+          <div><b>行动</b><span>点击、输入、浏览软件</span></div>
+          <div><b>接续</b><span>人可以在过程中补充和接管</span></div>
+        </div>
+        <div class="stage-source-row">${link('https://openai.com/zh-Hans-CN/index/meet-skydive/', 'OpenAI 官方介绍')}</div>
+        <div class="stage-video-actions">${link('https://www.youtube.com/watch?v=suIHOhNhgao', '▶ 观看 23 分钟官方演示')} ${link('https://www.youtube.com/watch?v=OA4coY6IbQ4', '▶ 观看官方短视频')}</div>
+      </div>
+      <div class="stage-loop">
+        <div><strong>旧回路</strong><span>截图 → 点击 → 再截图</span></div>
+        <div class="stage-arrow">→</div>
+        <div><strong>新回路</strong><span>持续画面 → 执行中观察 → 人即时介入</span></div>
+      </div>
+    </div>`, 'stage-skydive');
+
+  stage(3, `
+    <div class="relationship-stage">
+      <div class="relationship-row">
+        <div class="relationship-card muted"><span>以前</span><strong>人描述现场</strong><p>“点右上角。”<br>“我没找到。”<br>“我再截一张图。”</p></div>
+        <div class="relationship-arrow">→</div>
+        <div class="relationship-card active"><span>现在</span><strong>人和 Agent 共享现场</strong><p>“就这个，帮我看看为什么勾不了。”<br>AI 继续观察，人可以随时改口。</p></div>
+      </div>
+      <div class="relationship-example"><b>具体例子</b><span>导出透明背景：窗口变化、选项出现、保存目录，都成为同一个过程里的状态。</span></div>
+      <div class="relationship-conclusion">工具只是入口。真正变化的是：人和软件之间的责任边界开始重新安排。</div>
+    </div>`, 'stage-bridge');
+
+  stage(4, `
+    <div class="value-stage">
+      <div class="value-before"><span>以前人主要负责</span><strong>怎么做</strong><p>找菜单、搬数据、重复填参数、盯住每一次鼠标动作。</p></div>
+      <div class="value-shift">价值<br>转移</div>
+      <div class="value-after"><span>现在人更需要负责</span><strong>交什么 · 看什么 · 何时接回来</strong><p>表达目标与边界，检查依据与后果，保留修改并接管过程。</p></div>
+      <div class="value-example"><b>周会待办这个工作例子</b><span>人不再逐条筛选，但要确认日期范围、缺失负责人和最终交付边界。减少操作以后，表达、检查、接管可能更重要。</span></div>
+    </div>`, 'stage-value');
+
+  stage(5, `
+    <div class="dimension-stage">
+      <div class="dimension-heading"><span>不要先问“是不是 Agent”</span><strong>先问它改变了哪一层</strong></div>
+      <div class="dimension-grid">
+        ${step('01', '生成结果', '文字回答、文件交付，还是可以继续编辑的工作对象？')}
+        ${step('02', '执行路径', '接口、文件读写，还是直接操作当前屏幕？')}
+        ${step('03', '参与方式', '逐轮等待，还是执行中共同参与和接管？')}
+      </div>
+      <div class="dimension-example"><b>同一项周会任务</b><span>结果是清单；路径可以是网页或文件；参与方式可以是委托后等待，也可以是运行中改口。</span></div>
+    </div>`, 'stage-dimensions');
+
+  const expressionSlide = byId(6);
+  if (expressionSlide) expressionSlide.classList.add('stage-expression');
+
+  const checkSlide = byId(7);
+  if (checkSlide) checkSlide.classList.add('stage-check');
+
+  const presenceSlide = byId(8);
+  if (presenceSlide) {
+    presenceSlide.classList.add('stage-presence');
+    const scene = presenceSlide.querySelector('.scene');
+    if (scene) scene.insertAdjacentHTML('afterbegin', '<div class="stage-ribbon"><b>核心问题</b><span>人的新要求能不能进入正在进行的工作？</span></div>');
+  }
+
+  const revisionSlide = byId(9);
+  if (revisionSlide) {
+    revisionSlide.classList.add('stage-revision');
+    const scene = revisionSlide.querySelector('.scene');
+    if (scene) scene.insertAdjacentHTML('afterbegin', '<div class="stage-ribbon"><b>工作案例</b><span>人把日期改了，AI 必须放弃旧结果，保留人工备注，并从当前条件继续。</span></div>');
+  }
+
+  stage(10, `
+    <div class="state-stage">
+      <div class="state-intro">一次“停止”不能把所有状态混成一个按钮。</div>
+      <div class="state-track">
+        ${step('01', '已经发生', '草稿、文件和人工备注继续可见。停止不自动撤销。')}
+        <div class="state-arrow">→</div>
+        ${step('02', '尚未发生', '待写回结果取消；外部结果未知时先核对。')}
+        <div class="state-arrow">→</div>
+        ${step('03', '接下来', '核对当前条件，只续做必要部分，成功动作不重复。')}
+      </div>
+      <div class="state-conclusion">掌控感来自后果清楚、入口明确，而不是按钮上写着“随时接管”。</div>
+    </div>`, 'stage-stop');
 })();
 
 </script>
