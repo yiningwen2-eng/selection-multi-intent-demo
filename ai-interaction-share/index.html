@@ -126,6 +126,8 @@ dialog{border:1px solid var(--line);border-radius:8px;padding:0;width:min(1140px
   .process-flow h3{font-size:21px}.process-flow p{font-size:17px}
   .dual-panel h3{font-size:25px}.dual-panel p{font-size:19px}.static-caption{font-size:13px}
 }
+.interactive-board{display:flex;flex-direction:column;gap:14px;min-width:0}.interactive-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.interactive-tabs button{border:0;border-bottom:3px solid transparent;border-radius:4px 4px 0 0;background:var(--soft);padding:8px 14px;font-size:15px;color:var(--muted)}.interactive-tabs button[aria-selected="true"]{border-bottom-color:var(--blue);background:var(--pale);color:var(--blue);font-weight:700}.interactive-panel{display:grid;grid-template-columns:1fr 1fr;gap:20px}.interactive-card{background:var(--soft);border-top:4px solid var(--blue);padding:16px 18px}.interactive-card:last-child{border-top-color:var(--green)}.interactive-card strong{display:block;font-size:14px;color:var(--blue);margin-bottom:7px}.interactive-card p{font-size:17px;line-height:1.75;color:var(--muted);white-space:pre-line}.interactive-note{padding:11px 15px;background:var(--pale);font-size:15px;line-height:1.65}.step-board{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step-card{border:1px solid var(--line);border-radius:6px;background:white;padding:15px}.step-card[aria-current="true"]{border-color:var(--blue);box-shadow:0 0 0 2px var(--pale)}.step-card button{width:100%;text-align:left;border:0;padding:0;background:transparent}.step-number{font-size:12px;color:var(--blue);font-weight:700}.step-card h3{font-size:20px;margin:4px 0 7px}.step-card p{font-size:15px;color:var(--muted);line-height:1.7}.step-detail{grid-column:1/-1;padding:14px 18px;background:var(--soft);border-left:4px solid var(--blue);font-size:16px;line-height:1.75;color:var(--muted)}.dual-board{display:grid;grid-template-columns:1fr 160px 1fr;gap:18px;align-items:center}.dual-track{background:var(--soft);border-top:4px solid var(--blue);padding:17px}.dual-track.human{border-top-color:var(--green)}.dual-track h3{font-size:22px;margin-bottom:10px}.dual-track p{font-size:16px;color:var(--muted);line-height:1.75}.dual-core{border:2px solid var(--blue);border-radius:50%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px;background:var(--pale);font-weight:700;line-height:1.5}.object-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.object-card{border:1px solid var(--line);border-radius:6px;background:var(--soft);padding:14px}.object-card button{width:100%;border:0;background:transparent;padding:0;text-align:left;color:var(--ink)}.object-card h3{font-size:18px;margin-bottom:5px}.object-card p{font-size:14px;color:var(--muted);line-height:1.6}.object-card .object-detail{display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.object-card[aria-expanded="true"] .object-detail{display:block}.evidence-board{display:grid;grid-template-columns:1fr 1fr;gap:18px}.evidence-card{background:var(--soft);padding:16px;border-left:4px solid var(--blue)}.evidence-card.third-party{border-left-color:var(--amber)}.evidence-card h3{font-size:20px;margin-bottom:8px}.evidence-card p{font-size:15px;color:var(--muted);line-height:1.7}@media(max-width:700px){.interactive-panel,.evidence-board{grid-template-columns:1fr}.step-board{grid-template-columns:1fr}.dual-board{grid-template-columns:1fr}.dual-core{width:150px;margin:auto}.object-cards{grid-template-columns:1fr 1fr}} 
+.interactive-panel>.board-panel{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:20px}.board-panel[hidden]{display:none}.interactive-panel>.board-panel .interactive-card{min-width:0}
 </style>
 </head>
 <body>
@@ -169,28 +171,55 @@ function matrixHtml(s,records=s.rows){
   if(!list(records).length)return '';
   return `<div class="matrix-wrap"><table class="records matrix-table">${list(s.headers).length?`<thead><tr>${s.headers.map(x=>`<th scope="col">${h(x)}</th>`).join('')}</tr></thead>`:''}<tbody>${list(records).map(row=>`<tr>${list(row).map(x=>`<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+function boardPanel(s,row,mode){
+  const headers=list(s.headers), values=list(row);
+  if(mode==='value')return `<div class="interactive-card"><strong>${h(headers[1]||'可能减少')}</strong><p>${h(values[1]||'')}</p></div><div class="interactive-card"><strong>${h(headers[2]||'不能省略')}</strong><p>${h(values[2]||'')}</p></div>`;
+  if(mode==='check')return `<div class="interactive-card"><strong>${h(headers[1]||'应当提供')}</strong><p>${h(values[1]||'')}</p></div><div class="interactive-card"><strong>${h(headers[2]||'不能代替')}</strong><p>${h(values[2]||'')}</p></div>`;
+  return `<div class="interactive-card"><strong>${h(headers[1]||'需要区分')}</strong><p>${h(values[1]||'')}</p></div><div class="interactive-card"><strong>${h(headers[2]||'不要混为一谈')}</strong><p>${h(values[2]||'')}</p></div>`;
+}
+function tabBoardHtml(s,mode){
+  const rows=list(s.rows);
+  return `<div class="interactive-board" data-board="${h(mode)}"><div class="interactive-tabs" role="tablist">${rows.map((row,i)=>`<button type="button" role="tab" data-board-tab="${i}" aria-selected="${i===0}">${h(row[0])}</button>`).join('')}</div><div class="interactive-panel">${rows.map((row,i)=>`<div class="board-panel" data-board-panel="${i}"${i?' hidden':''}>${boardPanel(s,row,mode)}</div>`).join('')}</div><div class="interactive-note"><strong>怎么看：</strong>点击不同维度，只看这一层的变化；结论不是“AI 越自动越好”，而是人要知道自己仍然负责什么。</div></div>`;
+}
+function stepBoardHtml(s){
+  const rows=list(s.body);
+  return `<div class="step-board" data-board="steps">${rows.map((row,i)=>{const [t,b]=pair(row);return `<article class="step-card" data-step-card="${i}" aria-current="${i===0}"><button type="button" data-step-tab="${i}"><span class="step-number">0${i+1}</span><h3>${h(t)}</h3><p>${h(b)}</p></button></article>`}).join('')}<div class="step-detail" id="step-detail">${h(rows[0]?.[1]||'')}</div></div>`;
+}
+function objectBoardHtml(s){
+  const rows=list(s.rows);
+  return `<div class="object-cards" data-object-board>${rows.map((row,i)=>`<article class="object-card" data-object-card="${i}" aria-expanded="false"><button type="button"><h3>${h(row[0])}</h3><p>${h(row[1])}</p><div class="object-detail"><p>${h(row[2])}</p></div></button></article>`).join('')}</div><div class="interactive-note"><strong>点击卡片：</strong>展开这一项对 Agent 和人的具体意义。工作对象不是一份静态文件，而是双方继续协作的当前状态。</div>`;
+}
+function dualBoardHtml(s){
+  const rows=list(s.body);
+  return `<div class="dual-board"><article class="dual-track"><h3>Agent 需要</h3><p>${h(rows[0]?.[1]||'对象有稳定标识；状态可读取；参数与权限清晰；执行结果可检查。')}</p></article><div class="dual-core">同一<br>工作对象</div><article class="dual-track human"><h3>人需要</h3><p>${h(rows[1]?.[1]||'范围有可读表达；关键变化有对照；依据可以回查；可暂停、局部修改或接续。')}</p></article></div><div class="interactive-note"><strong>设计要求：</strong>两套入口不能各自维护一份互不相干的状态。</div>`;
+}
+function evidenceBoardHtml(s){
+  const source=id=>list(DATA.sources).find(x=>x.id===id);
+  const official=source('E11'), third=source('X3');
+  return `<div class="evidence-board"><article class="evidence-card"><h3>官方确认</h3><p>实时桌面视频、执行中持续观察、音频 Token、用户输入优先和停止机制。</p><p>${official?ext(official.url,'打开官方来源',official.context):''}</p></article><article class="evidence-card third-party"><h3>第三方分析</h3><p>把“用户接手”拆成用户做决定与用户替 AI 返工，帮助我们讨论接管的质量，而不只统计接手次数。</p><p>${third?ext(third.url,'打开第三方视频',third.context):''}</p></article></div>`;
+}
 function visual(s){
   switch(s.kind){
     case 'new-opening':return `<div class="two"><div>${image(s.asset||'skydive-official','Skydive 官方发布页封面')}</div><div>${explain(s.body)}</div></div>${paragraph(s.caption)}`;
     case 'opening':return `${s.asset?`<div class="two">${image(s.asset,s.title)}<div>${explain(s.body)}</div></div>`:`<div class="body-grid">${cards(s.body,'product-step')}</div>`}${paragraph(s.caption)}`;
     case 'presence':return presenceHtml(s);
-    case 'matrix':return `${matrixHtml(s)}${paragraph(s.caption||s.detail)}`;
+    case 'matrix':return s.id==='thesis'?tabBoardHtml(s,'value'):s.id==='dimensions'?tabBoardHtml(s,'dimension'):s.id==='check'?tabBoardHtml(s,'check'):s.id==='work-object'?objectBoardHtml(s):`${matrixHtml(s)}${paragraph(s.caption||s.detail)}`;
     case 'process':return `<ol class="process-flow">${list(s.body).map(row=>{const [t,b]=pair(row);return `<li>${t?`<h3>${h(t)}</h3>`:''}<p>${h(b)}</p></li>`}).join('')}</ol>${paragraph(s.caption||s.detail)}`;
-    case 'dual':return `<div class="dual-panels">${cards(s.body,'dual-panel')}</div><p class="static-caption">静态设计示意${s.caption?` · ${h(s.caption)}`:''}</p>`;
+    case 'dual':return dualBoardHtml(s);
     case 'tool':return `${s.asset?`<div class="two">${image(s.asset,s.title)}<div>${explain(s.body)}</div></div>`:`<div class="body-grid">${cards(s.body,'product-step')}</div>`}${paragraph(s.caption)}`;
-    case 'question':return `<div class="body-grid">${cards(s.body,'question-branch')}</div>${s.discussion?`<div class="discussion">${h(s.discussion)}${paragraph(s.followup)}</div>`:''}${paragraph(s.caption)}`;
+    case 'question':return s.id==='products'?`${stepBoardHtml(s)}<div class="interactive-note"><strong>切换视角：</strong>点击 ET、DB 或共用状态，分别查看结果承接、批量边界和共同工作状态。</div>${s.discussion?`<div class="discussion">${h(s.discussion)}${paragraph(s.followup)}</div>`:''}`:`<div class="body-grid">${cards(s.body,'question-branch')}</div>${s.discussion?`<div class="discussion">${h(s.discussion)}${paragraph(s.followup)}</div>`:''}${paragraph(s.caption)}`;
     case 'workcase':return `<div class="three">${cards(s.body,'product-step')}</div>${paragraph(s.detail,'work-flow')}${paragraph(s.caption)}`;
     case 'evidence':return `${s.asset?`<div class="two">${image(s.asset,s.title)}<div>${explain(s.body)}</div></div>`:`<div class="body-grid">${cards(s.body,'product-step')}</div>`}${paragraph(s.caption||s.detail)}`;
     case 'routes':return `<div class="three">${cards(s.body,'route')}</div>${paragraph(s.detail||s.caption,'detail')}`;
-    case 'skydive':return `<div class="two"><div>${image(s.asset||'skydive-official','Skydive 官方发布页封面')}${s.quote?`<blockquote>${h(s.quote)}</blockquote>`:''}</div><div>${explain(s.body)}</div></div>${paragraph(s.caption)}`;
+    case 'skydive':return `<div class="two"><div>${image(s.asset||'skydive-official','Skydive 官方发布页封面')}${s.quote?`<blockquote>${h(s.quote)}</blockquote>`:''}</div><div>${explain(s.body)}${evidenceBoardHtml(s)}</div></div>${paragraph(s.caption)}`;
     case 'workdemo':return `<div class="two"><div>${image(s.asset,s.title,s.caption)}<p class="caption media-actions">${ext('https://www.youtube.com/watch?v=54BdUqMQUMI','观看官方完整操作视频')}　${ext('https://academy.claude.com/tutorials/getting-started-with-claude-in-excel','教程与逐字稿')}</p></div><div>${explain(s.body)}</div></div>${paragraph(s.detail,'detail')}`;
-    case 'contract':return `<div class="contract-layout"><div class="scope">${h(s.caption||s.detail||s.lead)}</div><div class="contract-fields">${cards(s.body,'contract-field')}</div></div>`;
+    case 'contract':return `${stepBoardHtml(s)}<div class="interactive-note"><strong>表达的底线：</strong>目标、对象、范围和行动边界要能被人检查，也要能被 Agent 读取。</div>`;
     case 'revision':return revisionHtml(s);
     case 'stop':return `<div class="ledger">${cards(s.body,'stop-item')}</div>${paragraph(s.caption,'work-flow')}${paragraph(s.detail)}`;
     case 'cost':return `<div class="cost-grid">${cards(s.body,'cost-item')}</div>${paragraph(s.detail||s.caption,'detail')}`;
     case 'et':return `<div class="three">${cards(s.body,'product-step')}</div>${paragraph(s.acceptance||s.caption||s.detail,'acceptance')}`;
     case 'db':return `${matrixHtml(s,s.rows||s.records)}<div class="three">${cards(s.body,'product-step')}</div>${paragraph(s.acceptance||s.caption||s.detail,'acceptance')}`;
-    case 'decision':return `<div class="decision-list">${cards(s.body,'decision-row')}</div>${paragraph(s.detail||s.caption,'detail')}`;
+    case 'decision':return `${stepBoardHtml(s)}${paragraph(s.detail||s.caption,'detail')}`;
     case 'closing':return `<div class="closing-words">${list(s.body).map(row=>{const [t,b]=pair(row);return `<article><strong>${h(t)}</strong><p>${h(b)}</p></article>`}).join('')}</div>${s.discussion?`<div class="discussion">${h(s.discussion)}${paragraph(s.followup)}</div>`:''}${paragraph(s.caption)}`;
     default:return explain(s.body);
   }
@@ -243,6 +272,30 @@ function revisionHtml(s){
   <p class="detail">${h(s.detail)}</p>`;
 }
 $('#deck').innerHTML=DATA.slides.map((s,i)=>`<section class="slide ${h(s.kind)}" id="slide-${i+1}" data-slide="${i}" aria-labelledby="title-${i+1}" ${i?'hidden':''}><h1 id="title-${i+1}">${h(s.title)}</h1><p class="lead">${h(s.lead)}</p><div class="scene">${visual(s)}</div><p class="claim">${h(s.claim)}</p><div class="refs">${list(s.sources).map(id=>{const r=list(DATA.sources).find(x=>x.id===id);return r?ext(r.url,r.label,r.context):''}).join('')}${list(s.more).length?`<button type="button" class="more-button" data-more="${i}" aria-haspopup="dialog" aria-controls="dialog" aria-expanded="false">展开讨论</button>`:''}<span class="ref-note">${i+1} / ${DATA.slides.length}</span></div></section>`).join('');
+function bindInteractiveBoards(){
+  $$('[data-board]').forEach(board=>{
+    const tabs=$$('[data-board-tab]',board),panels=$$('[data-board-panel]',board);
+    const activate=i=>{
+      tabs.forEach((tab,n)=>{const active=n===i;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1});
+      panels.forEach((panel,n)=>{panel.hidden=n!==i});
+    };
+    tabs.forEach((tab,i)=>tab.addEventListener('click',()=>activate(i)));
+    if(tabs.length)activate(0);
+  });
+  $$('[data-step-tab]').forEach(button=>button.addEventListener('click',()=>{
+    const board=button.closest('.step-board'), index=Number(button.dataset.stepTab);
+    $$('[data-step-card]',board).forEach((card,i)=>card.setAttribute('aria-current',String(i===index)));
+    const slide=button.closest('.slide'), source=DATA.slides[Number(slide.dataset.slide)];
+    const row=list(source?.body)[index];
+    const detail=board.querySelector('#step-detail');
+    if(detail)detail.textContent=pair(row)[1]||'';
+  }));
+  $$('[data-object-card] button').forEach(button=>button.addEventListener('click',()=>{
+    const card=button.closest('[data-object-card]');
+    card.setAttribute('aria-expanded',String(card.getAttribute('aria-expanded')!=='true'));
+  }));
+}
+bindInteractiveBoards();
 let index=0,dialogReturn=null;
 const presence=window.presence={mode:'turn',running:false,token:0,events:[],timer:null};
 const presenceInitialInput='保留已有结果，先标注位置，不执行修改。';
