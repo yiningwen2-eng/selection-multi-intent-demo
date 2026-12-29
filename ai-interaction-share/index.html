@@ -1249,6 +1249,11 @@ resetCalc();resetPresence();go(Number(location.hash.slice(1))-1,false);
       file.accept = '.png,.jpg,.jpeg,.webp,.mp4,.webm,image/png,image/jpeg,image/webp,video/mp4,video/webm';
       file.multiple = false;
       addField('选择截图或录屏', file, 'material-file');
+      const drop = node('div', '也可以把 PNG、JPG、WebP、MP4 或 WebM 直接拖到这里', 'me-drop');
+      drop.tabIndex = 0;
+      drop.setAttribute('role', 'button');
+      drop.setAttribute('aria-label', '拖入截图或录屏素材');
+      file.parentElement?.append(drop);
       form.append(node('p', '每页最多一个媒体，单个文件不超过 25 MB。先填写说明再选文件；导入后也可更新说明。', 'me-help'));
       const current = node('p', undefined, 'me-current');
       form.append(current);
@@ -1287,9 +1292,8 @@ resetCalc();resetPresence();go(Number(location.hash.slice(1))-1,false);
           setStatus('说明已更新。请导出 HTML 保存。');
         } catch (error) { setStatus(error.message, true); }
       });
-      file.addEventListener('change', async () => {
-        if (!file.files || !file.files.length) return;
-        const selected = file.files[0];
+      const handleSelectedFile = async selected => {
+        if (!selected) return;
         const target = slideSelect.value;
         let meta;
         try { meta = currentMeta(); } catch (error) { setStatus(error.message, true); file.value = ''; return; }
@@ -1303,7 +1307,23 @@ resetCalc();resetPresence();go(Number(location.hash.slice(1))-1,false);
         } finally {
           file.value = '';
         }
+      };
+      file.addEventListener('change', () => handleSelectedFile(file.files?.[0]));
+      drop.addEventListener('click', () => file.click());
+      drop.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); file.click(); }
       });
+      ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        drop.dataset.dragover = 'true';
+      }));
+      ['dragleave', 'drop'].forEach(type => drop.addEventListener(type, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        delete drop.dataset.dragover;
+      }));
+      drop.addEventListener('drop', event => handleSelectedFile(event.dataTransfer?.files?.[0]));
       // Form shortcuts must not trigger the host's presentation shortcuts.
       editor.addEventListener('keydown', event => {
         if (!event.target.closest('#deck')) event.stopPropagation();
@@ -1344,6 +1364,8 @@ resetCalc();resetPresence();go(Number(location.hash.slice(1))-1,false);
         #material-editor label{font-size:13px}
         #material-editor input,#material-editor select{font:inherit;font-size:13px;width:100%;min-height:40px;padding:8px;color:inherit;background:var(--kd-color-fill-base, Canvas);border:1px solid var(--line);border-radius:var(--kd-border-radius-middle, 4px)}
         #material-editor input[type=file]{padding:4px;overflow:hidden}
+        #material-editor .me-drop{border:1px dashed var(--blue);border-radius:6px;padding:12px;text-align:center;color:var(--blue);background:var(--pale);font-size:12px;line-height:1.6;cursor:pointer}
+        #material-editor .me-drop[data-dragover="true"]{background:#dce8ff;border-style:solid}
         #material-editor :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
         #material-editor .me-current,#material-editor .me-status{font-size:13px;line-height:1.6;margin:0;overflow-wrap:anywhere}
         #material-editor .me-status[data-error="true"]{color:var(--rose)}
